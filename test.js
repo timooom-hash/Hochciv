@@ -125,8 +125,11 @@ const spotBy = (S, city) => neighbors(city.r, city.c).find(([r, c]) =>
   eq([py(['universitaet']), py(['schrift', 'universitaet']), py(['robotik']), py(['fliessband', 'robotik']),
     py(['schrift', 'robotik'])], [[3, -1, 1], [3, -1, 1], [1, -1, 3], [1, -1, 3], [2, -1, 3]],
     'je Bevölkerung: Universitätswesen +2 Wissenschaft, Robotik +2 Münzen, auch ohne Schrift bzw. Fließband');
-  eq([y(['chemie', 'bewaesserung'], 'B'), y(['buchdruck', 'muehlentechnik'], 'F'), y(['kunstduenger', 'ki'], 'W')],
-    [[2, 1, 1], [1, 1, 2], [3, 1, 1]], 'Einzelglieder: Gebirge, Fluss, Kunstdünger neben der Waldkette');
+  eq([y(['chemie', 'bergbau'], 'B'), y(['buchdruck', 'muehlentechnik'], 'F'), y(['kunstduenger', 'ki'], 'W')],
+    [[2, 0, 2], [1, 1, 2], [3, 1, 1]], 'Einzelglieder: Gebirge (seit v119 Bergbau +1 Münze), Fluss, Kunstdünger neben der Waldkette');
+  // v119 (Anweisung des Autors): Bergbau statt Bewässerung – Gebirge bringt 2 Münzen statt 1 Nahrung
+  eq([y([], 'B'), y(['bergbau'], 'B'), TECH_BY_KEY.bergbau.n, TECH_BY_KEY.bergbau.e, TECH_BY_KEY.bewaesserung],
+    [[1, 0, 1], [1, 0, 2], 'Bergbau', 'Gebirge bringt 2 Münzen', undefined], 'Bergbau: Gebirge 1/0/1 → 1/0/2; die Bewässerung gibt es nicht mehr');
   /* Taiga (Russland) seit v95 (Anweisung des Autors): jedes Feld bringt mindestens 1 Nahrung –
      eine Untergrenze nach Technologien und Leuchtturm, kein Zuschlag mehr (bis v94: +1 Nahrung
      im Wald, das kam zu Kunstdünger und KI dazu: [3, 2, 1]). */
@@ -135,9 +138,10 @@ const spotBy = (S, city) => neighbors(city.r, city.c).find(([r, c]) =>
     eq(['G', 'W', 'B', 'F', 'M', 'I'].map(t => tileYield(ru([]), 0, t)),
       [[0, 1, 0], [0, 1, 1], [1, 1, 1], [0, 1, 1], [0, 1, 1], [1, 1, 1]],
       'Taiga: Wald, Gebirge und Meer von 0 auf 1 Nahrung, Grasland, Fluss und Insel wie ohne');
-    eq([tileYield(ru(['ki', 'kunstduenger']), 0, 'W'), tileYield(ru(['segeln']), 0, 'M'), tileYield(ru(['bewaesserung']), 0, 'B'),
-      tileYield(ru(['landwirtschaft']), 0, 'G')], [[3, 1, 1], [0, 2, 1], [1, 1, 1], [0, 2, 0]],
-      '… eine Untergrenze, kein Zuschlag: wo Kunstdünger, Segeln, Bewässerung, Landwirtschaft schon Nahrung bringen, gibt Taiga nichts dazu');
+    eq([tileYield(ru(['ki', 'kunstduenger']), 0, 'W'), tileYield(ru(['segeln']), 0, 'M'), tileYield(ru(['landwirtschaft']), 0, 'G')],
+      [[3, 1, 1], [0, 2, 1], [0, 2, 0]],
+      '… eine Untergrenze, kein Zuschlag: wo Kunstdünger, Segeln, Landwirtschaft schon Nahrung bringen, gibt Taiga nichts dazu');
+    eq(tileYield(ru(['bergbau']), 0, 'B'), [1, 1, 2], 'Gebirge mit Bergbau (v119): die Münze vom Bergbau, die Nahrung von Taiga – bis v118 brachte die Bewässerung sie');
     eq([['W', 'B', 'M'].map(t => tileYield(ru([], 'wachstum'), 0, t)[1]), ['W', 'B', 'M'].map(t => tileYield(mk('griechenland'), 0, t)[1])],
       [[0, 0, 0], [0, 0, 0]], 'ohne Taiga (andere Fähigkeit Russlands, anderes Reich) bleibt es bei 0');
     eq(tileYield(ru([]), 0, 'V'), [0, 0, 0], 'Vulkan bringt auch mit Taiga nichts');
@@ -158,8 +162,8 @@ const spotBy = (S, city) => neighbors(city.r, city.c).find(([r, c]) =>
   const keys = Object.keys(YIELD_TECHS);
   const alle = mk('griechenland', keys);
   eq(['G', 'W', 'B', 'F', 'M', 'I'].map(t => tileYield(alle, 0, t)).concat([cityPopYield(alle, 0)]),
-    [[2, 2, 1], [3, 1, 1], [2, 1, 1], [1, 1, 2], [1, 2, 2], [1, 1, 1], [3, -1, 3]],
-    'alle Ertragstechnologien: dieselben Erträge wie bis v87 (Insel ohne Technologie)');
+    [[2, 2, 1], [3, 1, 1], [2, 0, 2], [1, 1, 2], [1, 2, 2], [1, 1, 1], [3, -1, 3]],
+    'alle Ertragstechnologien: dieselben Erträge wie bis v87 (Insel ohne Technologie) – außer dem Gebirge: seit v119 Bergbau statt Bewässerung');
   eq(keys.filter(k => !TECH_BY_KEY[k]), [], 'jede Ertragstechnologie gibt es');
   // Die Ketten: je Ziel und Feld, nach Grundkosten, jedes Glied mit der Summe bis zu sich
   const kette = on => (YIELD_CHAINS[on] || []).map(ch => ch.map(g => g.k + ' ' + g.y.join('/')));
@@ -167,7 +171,7 @@ const spotBy = (S, city) => neighbors(city.r, city.c).find(([r, c]) =>
   eq(kette('M'), [['astronomie 1/0/0'], ['fischerei 0/1/0', 'segeln 0/2/0', 'containerlogistik 0/2/1']], 'Ketten im Meer');
   eq(kette('G'), [['papier 1/0/0', 'biologie 2/0/0'], ['landwirtschaft 0/1/0', 'gruene_revolution 0/1/1']], 'Ketten im Grasland');
   eq(kette('pop'), [['schrift 1/0/0', 'universitaet 2/0/0'], ['fliessband 0/0/1', 'robotik 0/0/2']], 'Ketten je Bevölkerung');
-  eq([kette('B'), kette('F'), kette('I')], [[['chemie 1/0/0'], ['bewaesserung 0/1/0']], [['buchdruck 1/0/0'], ['muehlentechnik 0/0/1']], []],
+  eq([kette('B'), kette('F'), kette('I')], [[['chemie 1/0/0'], ['bergbau 0/0/1']], [['buchdruck 1/0/0'], ['muehlentechnik 0/0/1']], []],
     'Gebirge und Fluss: ein Glied je Feld, Insel keins');
   const glieder = Object.values(YIELD_CHAINS).flat();
   eq(glieder.flat().map(g => g.k).sort(), keys.slice().sort(), 'jede Ertragstechnologie steht in genau einer Kette');
@@ -1540,10 +1544,10 @@ const spotBy = (S, city) => neighbors(city.r, city.c).find(([r, c]) =>
 {
   const S = mk('griechenland');
   const p = S.players[0];
-  p.avail.bewaesserung = true; p.res = { sci: 10, food: 0, coins: 0 };
-  eq(doResearch(S, 0, 'bewaesserung'), null, 'Bewässerung erforscht');
+  p.avail.bergbau = true; p.res = { sci: 10, food: 0, coins: 0 };
+  eq(doResearch(S, 0, 'bergbau'), null, 'Bergbau erforscht');
   const seq = S.logSeq, sci = p.res.sci;
-  eq([doResearch(S, 0, 'bewaesserung'), p.res.sci, logSince(S, seq).length], [T('Schon erforscht.'), sci, 0],
+  eq([doResearch(S, 0, 'bergbau'), p.res.sci, logSince(S, seq).length], [T('Schon erforscht.'), sci, 0],
     'ein zweites Mal: abgelehnt, nichts bezahlt, nichts gewürfelt');
 }
 
@@ -1581,7 +1585,7 @@ const spotBy = (S, city) => neighbors(city.r, city.c).find(([r, c]) =>
 
 /* Keramik + Dampfmaschine: bis 3x wachsen, davon 1x gratis */
 {
-  const S = mk('griechenland', ['keramik', 'dampfmaschine', 'landwirtschaft', 'bewaesserung']);
+  const S = mk('griechenland', ['keramik', 'dampfmaschine', 'landwirtschaft', 'bergbau']);
   const c = capitalOf(S, 0); c.pop = 3; c.grown = 0; c.born = 0;
   const lim = growLimits(S, 0);
   eq([lim.max, lim.free], [3, 1], 'Keramik+Dampfmaschine = max 3, davon 1 gratis');
@@ -2102,9 +2106,9 @@ const spotBy = (S, city) => neighbors(city.r, city.c).find(([r, c]) =>
   eq(TECH_BY_KEY.dampfmaschine.e, '1× zusätzliches, kostenloses Wachstum pro Stadt', 'Dampfmaschine zeigt das Gratis-Wachstum');
   const prod = techsIn(1, 0).map(t => t.c);
   eq(prod, prod.slice().sort((a, b) => a - b), 'Techs sind nach Kosten sortiert');
-  // v82: Bewässerung (1) steht in der Liste hinten, auf der Leiter vorn – es zählen die Kosten
-  eq(techsIn(1, 0).map(t => t.n), ['Bewässerung', 'Fischerei', 'Rad', 'Keramik', 'Landwirtschaft'],
-    'Bewässerung (1) vor Fischerei (2) … Landwirtschaft (5) – nach Kosten, nicht nach Listenplatz');
+  // v82: Bewässerung (seit v119 Bergbau, 1) steht in der Liste hinten, auf der Leiter vorn – es zählen die Kosten
+  eq(techsIn(1, 0).map(t => t.n), ['Bergbau', 'Fischerei', 'Rad', 'Keramik', 'Landwirtschaft'],
+    'Bergbau (1) vor Fischerei (2) … Landwirtschaft (5) – nach Kosten, nicht nach Listenplatz');
 }
 
 /* ==================================================== Nahrungsproduktion */
@@ -3490,7 +3494,7 @@ const cityPlace = (S, pi, cap) => within(cap.r, cap.c, 9).find(([r, c]) =>
 
 /* ============================ Techtree (v82, Anweisung des Autors)
    Der frühere „alternative Techtree" (v70, v74) ist seit v82 der einzige: Forschung
-   Mathematik 1, Astronomie 2, Philosophie 3, Schrift 4 · Produktion Bewässerung 1,
+   Mathematik 1, Astronomie 2, Philosophie 3, Schrift 4 · Produktion Bewässerung (seit v119 Bergbau) 1,
    Landwirtschaft 5 · Forschung in der Industrialisierung Chemie 11, Biologie 12,
    Wissenschaftliche Methode 15. Die alten Kosten (bis v81 der Standard) gibt es nur noch
    in Partien, die vor v82 begonnen haben (S.oldTree, OLD_TECH_COSTS). Feld, Zeitalter und Wirkung sind in beiden gleich.                           */
@@ -3505,13 +3509,13 @@ const cityPlace = (S, pi, cap) => within(cap.r, cap.c, 9).find(([r, c]) =>
   const STD = mkT('england', false), OLD = mkT('england', true);
 
   const neu = { mathematik: 1, astronomie: 2, philosophie: 3, schrift: 4, chemie: 11, biologie: 12,
-    wiss_methode: 15, bewaesserung: 1, landwirtschaft: 5 };
+    wiss_methode: 15, bergbau: 1, landwirtschaft: 5 };
   eq(Object.fromEntries(Object.keys(neu).map(k => [k, TECH_BY_KEY[k].c])), neu,
     'Techtree: die neun Kosten des früheren alternativen Techtrees sind die Grundkosten');
   eq(OLD_TECH_COSTS, {
     schrift: 1, mathematik: 2, astronomie: 3, philosophie: 4,
     wiss_methode: 11, chemie: 12, biologie: 15,
-    landwirtschaft: 1, bewaesserung: 5,
+    landwirtschaft: 1, bergbau: 5,
     theologie: 10, buerokratie: 8, militaergericht: 13, nationalismus: 11, stahl: 8, burgenbau: 7,
     kunstduenger: 14, dampfmaschine: 11, eisenbahn: 13,
   }, 'alter Techtree: die neun Kosten bis v81 und die neun bis v104 (die drei militärischen gelten seit v108 wieder überall)');
@@ -3539,11 +3543,11 @@ const cityPlace = (S, pi, cap) => within(cap.r, cap.c, 9).find(([r, c]) =>
 
   // Die Leitern im Bogen folgen den Kosten der Partie
   eq(leiter(STD, 0), ['mathematik', 'astronomie', 'philosophie', 'schrift'], 'Standard: Forschung/Antike nach Kosten 1–4');
-  eq(leiter(STD, 1), ['bewaesserung', 'fischerei', 'rad', 'keramik', 'landwirtschaft'], 'Standard: Produktion/Antike nach Kosten 1–5');
+  eq(leiter(STD, 1), ['bergbau', 'fischerei', 'rad', 'keramik', 'landwirtschaft'], 'Standard: Produktion/Antike nach Kosten 1–5');
   eq(leiter(STD, 0, 2), ['chemie', 'biologie', 'elektrizitaet', 'wiss_methode'],
     'Standard: Forschung/Industrialisierung Chemie 11, Biologie 12, Elektrizität 13, Wiss. Methode 15');
   eq(leiter(OLD, 0), ['schrift', 'mathematik', 'astronomie', 'philosophie'], 'alter Techtree: Forschung/Antike wie bis v81');
-  eq(leiter(OLD, 1), ['landwirtschaft', 'fischerei', 'rad', 'keramik', 'bewaesserung'], 'alter Techtree: Produktion/Antike wie bis v81');
+  eq(leiter(OLD, 1), ['landwirtschaft', 'fischerei', 'rad', 'keramik', 'bergbau'], 'alter Techtree: Produktion/Antike wie bis v81');
   eq(leiter(OLD, 0, 2), ['wiss_methode', 'chemie', 'elektrizitaet', 'biologie'],
     'alter Techtree: Forschung/Industrialisierung wie bis v81 (11/12/13/15)');
   {
@@ -3573,7 +3577,7 @@ const cityPlace = (S, pi, cap) => within(cap.r, cap.c, 9).find(([r, c]) =>
     'alter Techtree: OLD_TECH_COSTS, sonst dieselben Grundkosten');
 
   // Was der Spieler zahlt: Vergünstigungen setzen auf die Grundkosten der Partie auf
-  const SECHS = ['schrift', 'mathematik', 'astronomie', 'philosophie', 'landwirtschaft', 'bewaesserung'];
+  const SECHS = ['schrift', 'mathematik', 'astronomie', 'philosophie', 'landwirtschaft', 'bergbau'];
   const kosten = S => SECHS.map(k => techCost(S, 0, TECH_BY_KEY[k]));
   eq(kosten(STD), [4, 1, 2, 3, 5, 1], 'Standard: Kosten 4/1/2/3 und 5/1');
   eq(kosten(OLD), [1, 2, 3, 4, 1, 5], 'alter Techtree: Kosten 1/2/3/4 und 1/5');
@@ -7667,7 +7671,7 @@ function kiAbwehrLage(popKI, gross) {
     else { armee(1, zwei[0][0], zwei[0][1]); armee(1, zwei[6][0], zwei[6][1]); }
     S.players[1].power = 6;
     S.players[0].res = { sci: 16, food: 0, coins: 50 };
-    S.players[0].avail = { stadtmauern: true, keramik: true, bewaesserung: true, schrift: true };
+    S.players[0].avail = { stadtmauern: true, keramik: true, bergbau: true, schrift: true };
     return { S, hs, K: kiContext(S, 0) };
   };
   const v = lage(false), e = lage(true);
@@ -8652,6 +8656,30 @@ function kiAbwehrLage(popKI, gross) {
     eq([enden.every(e => /: (Militärsieg|Forschungssieg|Wirtschaftssieg) R\d+$/.test(e)), enden.slice(0, 2).every(e => e.includes('Forschungssieg')), [...new Set(fremd)]],
       [true, true, []], `KI gegen KI: ${enden.join(', ')}`);
   }
+}
+
+/* ============================================ Bergbau (v119)
+   Anweisung des Autors: aus der Bewässerung (Gebirge +1 Nahrung) wird der Bergbau (Gebirge +1 Münze).
+   Ein Spielstand von vorher trägt den Schlüssel „bewaesserung" – in Technologien, Verfügbarkeit, den
+   Zählern der Würfe und der Aufzeichnung des Analysebretts; migrateState benennt ihn überall um. */
+{
+  const S = mk('griechenland'), p = S.players[0];
+  histZiel(S);
+  p.avail.bergbau = true; p.res.sci = 10;
+  eq(doResearch(S, 0, 'bergbau'), null, 'Bergbau erforscht (aufgezeichnet)');
+  histZiel(null);
+  // so sähe derselbe Stand aus v118 aus
+  const alt = JSON.parse(JSON.stringify(S).split('bergbau').join('bewaesserung'));
+  alt.rnA = { 'a.0.bewaesserung': 2, 'a.1.schrift': 1 };
+  eq([!!alt.players[0].techs.bewaesserung, alt.hist.acts[0].a.includes('bewaesserung'), alt.hist.start.includes('bewaesserung')], [true, true, true],
+    'der Stand von v118 trägt „bewaesserung"');
+  const M = migrateState(alt);
+  eq([JSON.stringify(M).includes('bewaesserung'), !!M.players[0].techs.bergbau, !!M.players[0].avail.bergbau,
+    Object.entries(M.rnA).sort(), M.hist.acts[0].a.includes('bergbau')],
+  [false, true, true, [['a.0.bergbau', 2], ['a.1.schrift', 1]], true], 'migrateState: überall „bergbau"');
+  const X = histStand(M.hist, M.hist.acts.length);
+  eq([!!X.players[0].techs.bergbau, tileYield(M, 0, 'B')], [true, [1, 0, 2]], 'die Aufzeichnung spielt nach; es gilt die neue Wirkung');
+  eq(JSON.stringify(migrateState(JSON.parse(JSON.stringify(M)))) === JSON.stringify(M), true, 'ein zweites Mal ändert nichts');
 }
 
 (async () => {

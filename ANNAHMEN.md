@@ -7960,3 +7960,76 @@ verworfen, als Datei abgelehnt, ein gewöhnlicher bleibt), das Spielende (gewonn
 an der schwersten Stufe, nach Stufe 4; „Weiter" mit derselben KI, auch über das Legen der Stufe 4), alles
 auch englisch. Gegenprobe gegen v117 (jetzt mit den vier Stufen als Partien): 40 Partien und 128 Ansichten
 gleich bis auf die Seite „Erstes Spiel" und die Versionsnummer im Menü (je deutsch und englisch).
+
+## Bergbau statt Bewässerung (v119)
+
+Anweisung des Autors (18.12.), wörtlich: „Change the effect and name of “bewässerung” to “bergbau” (mining
+in english) and it provides +1 extra coin instead of +1 food on mountain"
+
+Ohne Rückfrage umgesetzt.
+
+### Wie ausgelegt
+
+* **Wirkung:** Gebirge +1 Münze statt +1 Nahrung (`YIELD_TECHS.bergbau` `[0, 0, 1]`, bis v118 `[0, 1, 0]`).
+  Das Gebirge bringt ohne Technologie 1 Wissenschaft und 1 Münze, mit Bergbau 1 Wissenschaft und 2 Münzen,
+  mit Chemie dazu 2/0/2. Eine Nahrungstechnologie hat das Gebirge damit nicht mehr.
+* **Name und Text:** „Bergbau", englisch „Mining"; der Text nach der Regel von v103 (was das Feld insgesamt
+  bringt): „Gebirge bringt 2 Münzen" / „Mountains yield 2 coins" – wie „Fluss bringt 2 Münzen" bei der
+  Mühlentechnik.
+* **Unverändert:** Feld Produktion, Zeitalter Antike, Kosten 1 (im alten Techtree 5); im Ersten Spiel ist
+  der Bergbau wie die Bewässerung von Stufe 1 an dabei.
+* **Schlüssel `bergbau`** statt `bewaesserung` – sonst trüge der Code den alten Namen für eine andere
+  Wirkung weiter. `migrateState` benennt ihn in einem Spielstand von vorher um: erforschte und verfügbare
+  Technologien, Würfelzähler (`rnA`) und die Aufzeichnung des Analysebretts (Start, Aktionen, Würfelband,
+  Varianten). Ein Spielstand von vorher spielt mit der neuen Wirkung weiter; das Analysebrett spielt eine
+  Partie von vorher mit den Regeln der laufenden Fassung nach, wie bei jeder Regeländerung seit v115.
+  Protokollzeilen behalten ihren Wortlaut („erforscht Bewässerung").
+* **Russland (Taiga: jedes Feld mindestens 1 Nahrung):** bis v118 brachte die Bewässerung dem Gebirge die
+  Nahrung selbst, Taiga legte dort nichts dazu. Jetzt hebt Taiga das Gebirge immer auf 1 Nahrung – mit
+  Bergbau 1/1/2, die anderen Reiche 1/0/2. Nicht ausgeglichen.
+
+### Gefunden beim Prüfen
+
+* **Schon die Umbenennung ändert die Partien – über den Zufall der KI.** `kiSeedRng` bildet den Startwert
+  des KI-Zufalls (Rauschen, Gleichstände) auch aus den Schlüsseln der verfügbaren Technologien; wo die
+  Technologie zu Beginn verfügbar ist, würfelt die KI also anders als in v118. Nachgeprüft mit v119 und der
+  Wirkung von v118: 32 der 40 Partien der Gegenprobe (meist gegen Mittel, mit Rauschen) laufen anders.
+  Liest `kiSeedRng` dort „bergbau" als „bewaesserung", sind alle 40 Partien und alle 128 Ansichten gleich
+  wie in v118 (Schlüssel und Versionsnummer ersetzt). Bei der schweren KI (ohne Rauschen) ergibt die
+  Umbenennung allein in der Messung unten genau die Zahlen von v118. Nicht geändert: ein anderer
+  Startwert ist ein anderer Wurf, kein Fehler, und ein laufender Spielstand trägt seinen KI-Zufall schon
+  (`p.kiRng`).
+
+### Gemessen
+
+KI (Schwer) gegen KI, Plättchenkarte, dieselben Startwerte (7919 · n) in allen Fassungen; Griechenland,
+England, dazu Russland und Wikinger. „Nur umbenannt": v119 mit der Wirkung von v118 – zeigt, wie weit
+allein ein anderer KI-Zufall die Zahlen bewegt.
+
+| | Reiche mit der Technologie | erforscht in Runde (Median) | Endrunde (Median) | Siege Forschung / Wirtschaft / Militär |
+|---|---|---|---|---|
+| 2 Reiche, 200 Partien · v118 Bewässerung | 230 von 400 (58 %) | 1 | 6 | 142 / 43 / 15 |
+| · nur umbenannt | 230 von 400 (58 %) | 1 | 6 | 142 / 43 / 15 |
+| · v119 Bergbau | 227 von 400 (57 %) | 1 | 6 | 143 / 38 / 19 |
+| 4 Reiche, 80 Partien · v118 Bewässerung | 168 von 320 (53 %) | 1 | 6 | 43 / 7 / 30 |
+| · nur umbenannt | 168 von 320 (53 %) | 1 | 6 | 43 / 7 / 30 |
+| · v119 Bergbau | 172 von 320 (54 %) | 1 | 6 | 47 / 10 / 23 |
+
+Die KI erforscht den Bergbau so oft und so früh wie die Bewässerung (Median Runde 1 – er kostet 1).
+„Nur umbenannt" ergibt genau die Zahlen von v118, die Unterschiede der
+Zeilen v119 kommen also aus der Wirkung. Die Siegarten verschieben sich um wenige Partien, bei 2 und 4
+Reichen in entgegengesetzte Richtungen; keine Verschiebung erreicht 1,2 Standardfehler (Anteile, ungepaart
+gerechnet). Eine Wirkung auf die Siegarten ist mit diesen Stichproben nicht nachweisbar, eine kleine nicht
+ausgeschlossen. Nicht gemessen: Partien mit Menschen, Russland gesondert.
+
+### Abgesichert (v119)
+
+`test.js` (2114 → 2121 Assertions): Gebirge ohne und mit Bergbau (1/0/1 → 1/0/2), Name und Text, die
+Bewässerung gibt es nicht mehr; Taiga auf Gebirge mit Bergbau 1/1/2; alle Ertragstechnologien und die
+Kette des Gebirges (Chemie, Bergbau); der Umzug eines Spielstands von v118 (Technologien, Verfügbarkeit,
+Würfelzähler, Aufzeichnung samt Nachspielen; ein zweites Mal ändert nichts). `smoke.js`: Leitern und
+Regelbogen mit dem neuen Schlüssel, neuer und alter Techtree. Gegenprobe gegen v118: alle 40 Partien
+anders (die neue Wirkung, dazu der KI-Zufall, s. o.) und mit ihnen die Ansichten aus den Partien; die 16
+Ansichten ohne Partie gleich bis auf die Technologie selbst (Schlüssel, Name, Text – in den Regeln und im
+Bogen der Stufen 1 und 3) und die Versionsnummer im Menü. Im Browser (Chromium): Bogen und Forschungs-Popup deutsch und englisch, das
+Gebirgsfeld mit 1 🔬 und 2 🪙, „+1🪙".

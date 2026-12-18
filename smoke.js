@@ -2289,7 +2289,7 @@ step('Drei Reiche spielen auf der Plättchenkarte', () => {
 });
 /* ============================================ Techtree (v82)
    Der frühere „alternative Techtree" ist der einzige: Mathematik 1 … Schrift 4,
-   Bewässerung 1 … Landwirtschaft 5, Chemie 11, Biologie 12, Wiss. Methode 15. Keine Zeile
+   Bewässerung (seit v119 Bergbau) 1 … Landwirtschaft 5, Chemie 11, Biologie 12, Wiss. Methode 15. Keine Zeile
    mehr im Aufbau. Der alte (bis v81 Standard) lebt nur in Partien weiter, die vor v82 mit
    ihm begonnen wurden. */
 // Spalten des Bogens: je Zeitalter vier (Forschung, Produktion, Militär, Spezial)
@@ -2332,11 +2332,11 @@ const felderBeanspruchen = n => {
   return { knoepfe, muenzen, gehoert };
 };
 const NEU_FO = ['mathematik', 'astronomie', 'philosophie', 'schrift'];
-const NEU_PR = ['bewaesserung', 'fischerei', 'rad', 'keramik', 'landwirtschaft'];
+const NEU_PR = ['bergbau', 'fischerei', 'rad', 'keramik', 'landwirtschaft'];
 // Forschung/Industrialisierung – Spalte 8 im Bogen (Zeitalter 2 × 4 Felder + Forschung)
 const NEU_FO2 = ['chemie', 'biologie', 'elektrizitaet', 'wiss_methode'];
 const ALT_FO = ['schrift', 'mathematik', 'astronomie', 'philosophie'];
-const ALT_PR = ['landwirtschaft', 'fischerei', 'rad', 'keramik', 'bewaesserung'];
+const ALT_PR = ['landwirtschaft', 'fischerei', 'rad', 'keramik', 'bergbau'];
 const ALT_FO2 = ['wiss_methode', 'chemie', 'elektrizitaet', 'biologie'];
 const vierReiche = () => {
   $('setup-mode').querySelector('[data-mode=vier]').onclick();
@@ -2432,11 +2432,11 @@ step('Techtree: Regelbogen mit den Kosten, kein Hinweis auf einen anderen Techtr
   const zeilen = [...$('ov-body').querySelectorAll('.rule-tech')]
     .map(d => [d.querySelector('b').textContent, d.querySelector('.c').textContent]);
   const K = G('TECH_BY_KEY'), reihe = zeilen.map(z => z[0]);
-  const kosten = ['schrift', 'mathematik', 'landwirtschaft', 'bewaesserung']
+  const kosten = ['schrift', 'mathematik', 'landwirtschaft', 'bergbau']
     .map(k => (zeilen.find(z => z[0] === K[k].n) || [])[1]).join();
   if (kosten !== '4,1,5,1') throw new Error('Regelbogen zeigt ' + kosten);
   if (reihe.indexOf(K.mathematik.n) > reihe.indexOf(K.schrift.n)) throw new Error('Regelbogen: Schrift vor Mathematik');
-  if (reihe.indexOf(K.bewaesserung.n) > reihe.indexOf(K.landwirtschaft.n)) throw new Error('Regelbogen: Landwirtschaft vor Bewässerung');
+  if (reihe.indexOf(K.bergbau.n) > reihe.indexOf(K.landwirtschaft.n)) throw new Error('Regelbogen: Landwirtschaft vor Bergbau');
   const kosten2 = ['wiss_methode', 'chemie', 'biologie']
     .map(k => (zeilen.find(z => z[0] === K[k].n) || [])[1]).join();
   if (kosten2 !== '15,11,12') throw new Error('Regelbogen zeigt für Wiss. Methode/Chemie/Biologie ' + kosten2);
@@ -2448,7 +2448,7 @@ step('Techtree: Regelbogen mit den Kosten, kein Hinweis auf einen anderen Techtr
   if (/Techtree/.test($('ov-body').textContent)) throw new Error('Weltblatt nennt einen Techtree');
   G('closeModal')();
   if (/Techtree/.test(G('S').log[0].m)) throw new Error('Protokollkopf: ' + G('S').log[0].m);
-  console.log('       Regelbogen Schrift/Mathematik/Landwirtschaft/Bewässerung: ' + kosten +
+  console.log('       Regelbogen Schrift/Mathematik/Landwirtschaft/Bergbau: ' + kosten +
     ' · Wiss. Methode/Chemie/Biologie: ' + kosten2);
 });
 step('Techtree: „Nochmal spielen" – auch ein Rezept aus v70–v81 mit altTree gibt den heutigen', () => {
