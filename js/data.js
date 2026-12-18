@@ -2,7 +2,7 @@
 // Required Notice: Copyright 2026 Thomas Pantle
 /* Version der App. Sie steht im Hauptmenü und muss zur VERSION in sw.js passen –
    ein Test bindet beide aneinander, damit sie nicht auseinanderlaufen. */
-const APP_VERSION = 'v118';
+const APP_VERSION = 'v119';
 
 /* Hochzeivilization – Spieldaten
    Alle Werte aus den Originalregeln (Regelheft + Technologiebogen).
@@ -50,7 +50,7 @@ const CITY_YIELD = [1, -1, 1];
    DATA_EN.tech. */
 /* Grundkosten (c) sind seit v82 die des früheren „alternativen Techtrees" (v70/v74,
    Anweisung des Autors): Mathematik 1, Astronomie 2, Philosophie 3, Schrift 4 ·
-   Bewässerung 1, Landwirtschaft 5 · Chemie 11, Biologie 12, Wissenschaftliche Methode 15.
+   Bewässerung (seit v119 Bergbau) 1, Landwirtschaft 5 · Chemie 11, Biologie 12, Wissenschaftliche Methode 15.
    Seit v84 (Anweisung des Autors) außerdem Stadtmauern 2, Eisenverarbeitung 4,
    Belagerungsmaschinen 5 (vorher 5, 2, 4). Seit v105 (Anweisung des Autors) getauscht bzw.
    gedreht, jeweils im selben Zeitalter: Theologie 8 und Bürokratie 10 (vorher 10, 8),
@@ -84,7 +84,8 @@ const TECHS = [
   { k: 'fischerei', n: 'Fischerei', f: 1, c: 2, e: 'Meer bringt 1 Nahrung' },
   { k: 'rad', n: 'Rad', f: 1, c: 3, e: 'Straßen' },
   { k: 'keramik', n: 'Keramik', f: 1, c: 4, e: '1× zusätzliches Wachstum pro Stadt' },
-  { k: 'bewaesserung', n: 'Bewässerung', f: 1, c: 1, e: 'Gebirge bringt 1 Nahrung' },
+  // Bergbau seit v119 (Anweisung des Autors) – bis v118 Bewässerung, Gebirge bringt 1 Nahrung
+  { k: 'bergbau', n: 'Bergbau', f: 1, c: 1, e: 'Gebirge bringt 2 Münzen' },
   { k: 'segeln', n: 'Segeln', f: 1, c: 7, e: 'Meer bringt 2 Nahrung' },
   { k: 'muehlentechnik', n: 'Mühlentechnik', f: 1, c: 8, e: 'Fluss bringt 2 Münzen' },
   { k: 'baukraene', n: 'Baukräne', f: 1, c: 9, wo: true, e: 'Weltwunder kosten 2/4/6/8/… weniger' },
@@ -247,7 +248,7 @@ const YIELD_TECHS = {
   fischerei: { on: 'M', y: [0, 1, 0] },
   segeln: { on: 'M', y: [0, 1, 0] },
   containerlogistik: { on: 'M', y: [0, 0, 1] },
-  bewaesserung: { on: 'B', y: [0, 1, 0] },
+  bergbau: { on: 'B', y: [0, 0, 1] },          // v119; bis v118 Bewässerung: [0, 1, 0]
   muehlentechnik: { on: 'F', y: [0, 0, 1] },
   kunstduenger: { on: 'W', y: [0, 1, 0] },
   fliessband: { on: 'pop', y: [0, 0, 1] },
@@ -328,7 +329,7 @@ const SINGULARITY = {
 const OLD_TECH_COSTS = {
   schrift: 1, mathematik: 2, astronomie: 3, philosophie: 4,     // Forschung, Antike
   wiss_methode: 11, chemie: 12, biologie: 15,                   // Forschung, Industrialisierung
-  landwirtschaft: 1, bewaesserung: 5,                           // Produktion, Antike
+  landwirtschaft: 1, bergbau: 5,                                // Produktion, Antike
   // bis v104 Standard (seit v105 getauscht bzw. gedreht)
   theologie: 10, buerokratie: 8, militaergericht: 13, nationalismus: 11, stahl: 8, burgenbau: 7,
   kunstduenger: 14, dampfmaschine: 11, eisenbahn: 13,

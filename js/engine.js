@@ -518,6 +518,16 @@ function migrateState(S) {
      – wer sie gegründet hat, weiß der Spielstand nicht –, die Hauptstädte zuerst, dann nach Alter. */
   if (S.cities && S.players) for (const ct of S.cities.slice().sort((a, b) => (b.cap - a.cap) || a.id - b.id))
     if (!ct.nm && S.players[ct.owner]) ct.nm = nextCityName(S, ct.owner);
+  /* Bergbau (v119, Anweisung des Autors) war bis v118 die Bewässerung: der Schlüssel heißt jetzt so, wo
+     ein Spielstand ihn trägt – erforscht, verfügbar, die Zähler der Würfe und die Aufzeichnung des
+     Analysebretts (Anfangsstand, Aktionen, Würfe). Es gilt die neue Wirkung. */
+  for (const p of S.players || []) for (const o of [p.techs, p.avail])
+    if (o && 'bewaesserung' in o) { o.bergbau = o.bewaesserung; delete o.bewaesserung; }
+  if (S.rnA) for (const k of Object.keys(S.rnA)) if (/^a\.\d+\.bewaesserung$/.test(k)) {
+    S.rnA[k.replace('bewaesserung', 'bergbau')] = S.rnA[k]; delete S.rnA[k];
+  }
+  if (S.hist && JSON.stringify(S.hist).includes('bewaesserung'))
+    S.hist = JSON.parse(JSON.stringify(S.hist).split('bewaesserung').join('bergbau'));
   return S;
 }
 function rollSetup(cfg) {

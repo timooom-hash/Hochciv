@@ -143,7 +143,7 @@ const DATA_EN = {
     fischerei: ['Fishing', 'Sea yields 1 food'],
     rad: ['The wheel', 'Roads'],
     keramik: ['Pottery', 'One extra growth per city'],
-    bewaesserung: ['Irrigation', 'Mountains yield 1 food'],
+    bergbau: ['Mining', 'Mountains yield 2 coins'],
     segeln: ['Sailing', 'Sea yields 2 food'],
     muehlentechnik: ['Mills', 'River yields 2 coins'],
     baukraene: ['Cranes', 'Wonders cost 2/4/6/8/… less'],
