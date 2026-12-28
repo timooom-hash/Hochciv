@@ -6,7 +6,7 @@ Required Notice: Copyright 2026 Thomas Pantle */
   --parchment:#e4dbbe; --paper:#f5efdf; --paper-2:#efe6ce;
   --ink:#2a2721; --ink-soft:#6f6551; --rule:#c9bb98;
   --red:#9d3b2f; --red-soft:#c2735f;
-  --sea:#8fbcd8; --land:#a9bd7c;
+  --sea:#8fbcd8; --land:#a9bd7c; --karte:#e6d3a0;
   --shadow:0 2px 0 rgba(0,0,0,.08), 0 8px 24px rgba(60,48,20,.12);
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
@@ -211,7 +211,8 @@ body.blocked .actionbar{pointer-events:none;opacity:.4}
 .sheet-close{position:absolute;top:6px;right:8px;width:32px;height:32px;border:0;background:none;
   font-size:18px;line-height:1;color:var(--ink-soft);cursor:pointer;border-radius:8px;z-index:2}
 .sheet-close:active{background:var(--paper-2)}
-.sheet.locked .sheet-close,.sheet.locked .sheet-grip{display:none}
+.sheet.locked .sheet-close,.sheet.locked .sheet-grip,
+.sheet.zwang .sheet-close,.sheet.zwang .sheet-grip{display:none}   /* zwang: erst versorgen (v120) */
 .sheet h3{font-family:var(--serif);margin:0 0 2px;font-size:17px}
 .sheet .sub{font-size:12px;color:var(--ink-soft);margin:0 0 10px}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
@@ -229,14 +230,11 @@ body.blocked .actionbar{pointer-events:none;opacity:.4}
 .fl.sum b{font-size:15px}
 .warn-t{color:#8a5a12}
 .opt.ghost{background:none;border-style:dashed}
-/* Ein einzelnes Kästchen im Feldblatt: was das Reich an einer Stadt auf diesem Feld
-   verdiente. Erscheint nur, wenn hier auch gegründet werden kann. */
-.tile-facts{display:flex;margin:0 0 9px}
-.fact{flex:1 1 auto;background:var(--paper-2);border:1px solid var(--rule);
-  border-radius:9px;padding:5px 9px}
-.fact-k{display:block;font-size:9px;letter-spacing:.09em;text-transform:uppercase;
-  color:var(--ink-soft)}
-.fact-v{font-family:var(--mono);font-size:14px;font-weight:600}
+/* Blatt eines freien Felds (v120): neben dem Gelände klein seine Lage (das Protokoll nennt sie), darunter,
+   was eine Stadt hier einbrächte; der Preis rot, wenn die Nahrung nicht reicht – wie auf der Karte */
+.sheet h3 .ort{margin-left:8px;font:400 12px var(--mono);color:var(--ink-soft)}
+.gewinn{margin:4px 0 10px;font-family:var(--mono);font-size:16px;font-weight:600}
+.opt .cost .knapp{color:var(--red);font-weight:700}
 .opt .cost{font-family:var(--mono);font-size:12px;white-space:nowrap;color:var(--ink-soft)}
 .opt[disabled]{opacity:.45}
 /* Blatt eines Bot- oder KI-Zugs (v87): „Weiter" auch oben, neben dem Titel – das Schließen-
@@ -265,7 +263,7 @@ body.blocked .actionbar{pointer-events:none;opacity:.4}
 .mm-row .seg{flex:0 1 330px}
 .abil-card small{display:block;color:var(--ink-soft);font-size:11px;line-height:1.35;margin-top:1px}
 .sheet .abil-note{margin:0 2px 7px;line-height:1.4}
-.opt.free{background:#fbf3e6;border-color:var(--red-soft);box-shadow:inset 3px 0 0 var(--red)}
+.opt.free,.opt.vorn{background:#fbf3e6;border-color:var(--red-soft);box-shadow:inset 3px 0 0 var(--red)}
 /* Kopieren (v105): je Technologie eine Zeile wie .opt, rechts je offenem Weg sein Preis als Knopf */
 .copy-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 12px;
   margin-bottom:7px;background:var(--paper-2);border:1px solid var(--rule);border-radius:9px}
@@ -285,6 +283,11 @@ body.blocked .actionbar{pointer-events:none;opacity:.4}
 .modal{background:var(--paper);width:min(680px,100%);max-height:88%;display:flex;flex-direction:column;
   border-radius:14px 14px 0 0;overflow:hidden}
 .overlay.wide .modal{width:min(920px,100%)}
+/* Der Technologiebogen (v120): größer als die übrigen Fenster – so breit, dass die Karten im Ersten Spiel mit
+   weniger Feldern dieselbe Größe haben. Sein Grund ist das Papier wie überall (v121, Anweisung des Autors) */
+.overlay.tisch .modal{width:min(calc(232px * var(--felder,4) + 40px),100%);max-height:95%}
+html.w-full .overlay.tisch .modal{width:min(calc(232px * var(--felder,4) + 246px),calc(100% - 20px))}
+.overlay.tisch .sub{font-size:13px;margin:0 0 6px}
 .modal header{display:flex;align-items:center;padding:8px 8px 8px 16px;border-bottom:1px solid var(--rule)}
 .modal h3{flex:1;margin:0;font-family:var(--serif);font-size:19px}
 #ov-body{overflow:auto;padding:14px 16px calc(20px + var(--safe-b))}
@@ -316,35 +319,67 @@ body.blocked .actionbar{pointer-events:none;opacity:.4}
 .rolls .logline.roll{padding-left:15px;border-bottom:0;font-size:11px}
 .rolls[open]{border-bottom:1px dotted var(--rule);margin-bottom:1px}
 
-/* Technologiebogen */
-.techgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-/* Erstes Spiel (v117): in Stufe 1 und 2 zwei Felder, in Stufe 3 drei */
-.techgrid.zwei{grid-template-columns:repeat(2,1fr)}
-.techgrid.drei{grid-template-columns:repeat(3,1fr)}
-.techcol h4{margin:0 0 6px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;
-  text-transform:uppercase;color:var(--ink-soft);position:sticky;top:0;background:var(--paper);padding:4px 0}
-.tech{border:1px solid var(--rule);border-radius:7px;padding:6px 7px;margin-bottom:6px;
-  background:var(--paper-2);font-size:11px;line-height:1.3;cursor:pointer;width:100%;text-align:left}
-.tech b{display:block;font-size:12px}
-.tech .eff{color:var(--ink-soft)}
-.tech .c{font-family:var(--mono);float:right}
-.tech.owned{background:#dfe7cf;border-color:#9fb37a}
-.tech.avail{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red-soft)}
+/* Technologiebogen (v120: Karten, alle gleich groß, gleiche Kosten auf gleicher Höhe).
+   Die Zeilen setzt techBoardHTML: `auto` für ein Zeitalter, `1fr` je Kostenstufe – in einem Raster ohne
+   feste Höhe heißt das: jede so hoch wie die höchste Karte. --felder: wie viele Felder die Partie kennt. */
+.bogen{--luft:10px}
+.techkopf,.techgrid,.karten{display:grid;grid-template-columns:repeat(var(--felder,4),minmax(0,1fr));column-gap:var(--luft)}
+.techgrid,.karten{row-gap:var(--luft)}
+/* Karten ohne Bogen – Weltwunder, die Wahl einer kostenlosen Technologie: gleich große, nebeneinander */
+.karten{--felder:3;--luft:10px;grid-auto-rows:1fr;margin:0 0 12px}
+.overlay.tisch .karten{--felder:4}
+html.w-narrow .karten{--felder:2}
+.techkopf{position:sticky;top:-14px;z-index:2;margin:0 -13px;padding:8px 13px 6px;background:var(--paper)}   /* 13: auch der Schatten einer Karte verschwindet darunter */
+.techkopf h4{margin:0;font-family:var(--serif);font-size:16px;font-weight:600;text-align:center}
+.age-label{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:8px 0 0;font-family:var(--serif);font-size:14px;
+  font-style:italic}
+.age-label::before,.age-label::after{content:"";flex:1;height:1px;background:var(--rule)}
+.age-label.leer{gap:0}
+.tk{display:flex;min-width:0;position:relative}      /* flex: die Karte darin wird so hoch wie die Zeile */
+.tk .tech[disabled]{pointer-events:none}      /* Zeigen und Halten nimmt der Rahmen an (Vorschau) */
+.tk .tech[disabled] .owner-mark{pointer-events:auto}
+.tk[data-tk=singularitaet]{justify-self:center;
+  width:calc((100% - (var(--felder,4) - 1) * var(--luft)) / var(--felder,4))}
+/* Eine Karte: dunkler als das Papier (--karte, v121), fester Rand, ein Schatten darunter. Oben der Name und der Preis. */
+.tech{position:relative;display:flex;flex-direction:column;gap:4px;width:100%;padding:9px 10px 12px;text-align:left;
+  background:var(--karte);border:2px solid #8a7443;border-radius:10px;font-size:12px;line-height:1.35;cursor:pointer;
+  box-shadow:0 1px 0 rgba(42,39,33,.35),0 3px 8px rgba(42,39,33,.18)}
+.tech .kopf{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.tech b{font-family:var(--serif);font-size:14.5px;line-height:1.2;font-weight:700;min-width:0}
+.tech b,.tech .eff{overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+.tech .eff{color:#5a5140}
+.tech .c{flex:none;font:700 13px/1 var(--mono);padding-top:2px;white-space:nowrap}
+.tech.owned{background:#d9e6c3;border-color:#6d8a46}
+.tech.owned .c{color:#4c6a2b}
+.tech.avail{border-color:var(--red)}
 /* Drei sichtbare Stufen, bewusst ohne zusätzlichen Text – die Kosten stehen ohnehin
    in der Kachel.
-   Bezahlbar: heller Grund, roter Rand doppelt gezogen – springt aus dem Raster heraus.
+   Bezahlbar: voller Kartenton, roter Rand doppelt gezogen – springt aus dem Raster heraus.
    Zu teuer: derselbe rote Rand, nur gestrichelt und ohne die innere Linie. Die Deckkraft
    bleibt VOLL. Sie zu senken war der Fehler in v31: damit verblasste auch der rote Rand
    so weit, dass die Kachel einer nicht verfügbaren ähnelte. Gedämpft wird stattdessen
    nur der Text, und die Kostenzahl steht rot da – sie ist ja der Grund.
    Nicht verfügbar: grauer Rand, deutlich zurückgenommen. */
-.tech.avail.afford{background:#fbf3e6}
-.tech.avail.costly{border-style:dashed;box-shadow:none;background:var(--paper)}
+.tech.avail.afford{box-shadow:0 0 0 2px var(--red-soft),0 1px 0 2px rgba(42,39,33,.3),0 5px 12px rgba(42,39,33,.25)}
+.tech.avail.costly{border-style:dashed;background:#f0e5c4}
 .tech.avail.costly b{color:var(--ink-soft)}
-.tech.avail.costly .eff{opacity:.75}
-.tech.avail.costly .c{color:var(--red);font-weight:700}
-.tech.locked{opacity:.32;cursor:default}
+.tech.avail.costly .c{color:var(--red)}
+.tech.locked{opacity:.38;cursor:default;box-shadow:none}
+.tech.locked .eff{color:var(--ink)}
+/* ausgewürfelt und nicht dabei (v120): die Karte ist fort, übrig bleibt ihr Platz */
+.tech.aus{opacity:.6;background:none;border:1.5px dashed rgba(42,39,33,.55)}
+.tech.aus b{text-decoration:line-through}
+/* Ein neues Zeitalter wird aufgedeckt (v120, bogenAufdecken): die Karte dreht sich um; auf der Kante bekommt sie
+   ihren neuen Zustand. Was erforschbar ist, hebt sich danach einmal ab. --drehen: wie lange es dauert */
+.tk.zu .tech{pointer-events:none}
+.tk.dreht{animation:karte-dreht var(--drehen,480ms) ease-in-out both}
+.tk.dreht.offen .tech.avail{animation:karte-da var(--drehen,480ms) ease-out calc(var(--drehen,480ms) * .4) both}
+@keyframes karte-dreht{0%{transform:perspective(700px) rotateY(0)}50%{transform:perspective(700px) rotateY(90deg)}
+  50.01%{transform:perspective(700px) rotateY(-90deg)}100%{transform:perspective(700px) rotateY(0)}}
+@keyframes karte-da{0%{transform:scale(1)}40%{transform:scale(1.07)}100%{transform:scale(1)}}
 .owner-marks{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap;align-items:center}
+/* auf einer Karte (v120): Marken, die auf ihrem unteren Rand liegen */
+.tech .owner-marks{position:absolute;right:9px;bottom:-9px;margin:0}
 /* „Hat sie erforscht" gegen „könnte sie erforschen": voll gegen leer. Farbe und Symbol
    sind bei gleicher Zivilisation identisch, also muss der Unterschied in der Füllung
    liegen – die trägt auch bei 17 px und in Graustufen. Eine Möglichkeit soll nicht
@@ -360,17 +395,15 @@ body.blocked .actionbar{pointer-events:none;opacity:.4}
 .owner-mark.self{outline:2px solid var(--ink);outline-offset:1.5px}
 .owner-legend{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .owner-legend span{margin-right:8px}
-.age-label{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
-  color:var(--ink-soft);margin:10px 0 4px;grid-column:1/-1;border-top:1px solid var(--rule);padding-top:6px}
 
-/* Technologiebogen mit Ertragsübersicht: nebeneinander ab breitem Schirm, sonst gestapelt */
-.tech-layout{display:flex;gap:14px;align-items:flex-start}
-.tech-main{flex:1;min-width:0}
-.tech-aside{flex:0 0 190px;position:sticky;top:0}
-@media (max-width:719px){
-  .tech-layout{flex-direction:column;gap:10px}
-  .tech-aside{flex:none;width:100%;position:static}
-}
+/* Technologiebogen mit Ertragsübersicht: nebeneinander ab breitem Schirm, sonst gestapelt. Seit v120 nach der
+   Layoutklasse (syncLayout): die Media Query maß im gedrehten Hochformat daneben, und auf einem Telefon quer
+   nahm die Übersicht den Karten ein Viertel der Breite. */
+.tech-layout{display:flex;flex-direction:column;gap:10px}
+.tech-main{min-width:0}
+html.w-full .tech-layout{flex-direction:row;gap:14px;align-items:flex-start}
+html.w-full .tech-main{flex:1}
+html.w-full .tech-aside{flex:0 0 200px;position:sticky;top:0}
 .yield-panel{background:var(--paper-2);border:1px solid var(--rule);border-radius:10px;padding:8px 10px}
 .yhead{margin:0 0 6px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
 .yrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0;font-size:12px}
@@ -387,14 +420,12 @@ body.blocked .actionbar{pointer-events:none;opacity:.4}
 .yrow.pop{margin-top:2px}
 .yrow.sum{border-top:1.5px solid var(--rule);margin-top:3px;font-weight:700}
 .yrow.sum .yname{font-weight:700}
-/* auf schmalem Schirm die Übersicht als horizontale Leiste */
-@media (max-width:719px){
-  .yield-panel{display:flex;gap:8px;overflow-x:auto;padding:8px;-webkit-overflow-scrolling:touch}
-  .yhead{display:none}
-  .yrow{flex-direction:column;align-items:flex-start;gap:2px;padding:0 4px;border:0;min-width:74px}
-  .yrow+.yrow{border-top:0;border-left:1px solid rgba(201,187,152,.5);padding-left:8px}
-  .yvals{gap:5px}
-}
+/* gestapelt die Übersicht als horizontale Leiste */
+html:not(.w-full) .yield-panel{display:flex;gap:8px;overflow-x:auto;padding:8px;-webkit-overflow-scrolling:touch}
+html:not(.w-full) .yhead{display:none}
+html:not(.w-full) .yrow{flex:none;flex-direction:column;align-items:flex-start;gap:2px;padding:0 4px;border:0;min-width:74px}
+html:not(.w-full) .yrow+.yrow{border-top:0;border-left:1px solid rgba(201,187,152,.5);padding-left:8px}
+html:not(.w-full) .yvals{gap:5px}
 
 /* Editor */
 #ed-host,#pl-host{flex:1;position:relative;overflow:hidden;background:#e4dbbe;touch-action:manipulation;
@@ -606,6 +637,13 @@ html.w-side body.an .toast.show{transform:none}
 .fpop-name i{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
 @keyframes fpop-auf{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes fpop-zu{to{opacity:0;transform:scale(.97)}}
+/* Vorschau einer Technologie (v120, js/ui/vorschau.js): dasselbe Bild, darunter der Text – neben der Karte
+   statt in der Mitte, und nie im Weg: alles geht durch sie hindurch */
+.fpop.tinfo{display:block;padding:0;z-index:45;pointer-events:none}
+.fpop.tinfo[hidden]{display:none}
+.tinfo .fpop-karte{position:absolute;left:0;top:0;width:min(304px,calc(100% - 16px));padding:12px 16px 13px;animation-duration:.12s}
+.tinfo-text p{margin:10px 0 0;font-size:13.5px;line-height:1.45;text-align:left}
+[data-tk]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* Balken: die drei Erträge des nächsten Zugs */
 .fb{display:grid;gap:8px;width:236px}
 .fb-z{display:grid;grid-template-columns:20px 1fr 30px 34px;align-items:center;gap:7px}
@@ -659,6 +697,10 @@ html.w-side body.an .toast.show{transform:none}
 @keyframes fx-schrumpf{to{transform:scaleX(var(--s,1))}}
 @keyframes fx-blitz{0%{transform:scale(.1);opacity:.95}100%{transform:scale(1);opacity:0}}
 @keyframes fx-welle{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.4);opacity:0}}
+/* Atomschlag auf der Karte (v120, atomZeigen in js/ui/turns.js): derselbe Blitz, dieselben Armeen, die vergehen */
+.atom-blitz{transform-box:fill-box;transform-origin:center;animation:atom-blitz var(--dauer,1500ms) ease-out both}
+@keyframes atom-blitz{0%{transform:scale(.1);opacity:.95}60%{opacity:.78}100%{transform:scale(1);opacity:0}}   /* fx-blitz, auf der Karte länger hell */
+.atom-weg{animation:fx-weg calc(var(--dauer,1500ms) * .45) ease-in calc(var(--dauer,1500ms) * .2) both}
 /* Reduzierte Bewegung: gleich der Stand danach */
 .fpop.still .fx *,.lpop.still .fx *{animation:none!important}
 .fpop.still .fx .fx-weg,.fpop.still .fx .fx-flug,.fpop.still .fx .fx-blitz,.fpop.still .fx .fx-welle,
