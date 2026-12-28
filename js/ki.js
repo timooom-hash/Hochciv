@@ -238,7 +238,7 @@ function kiReachKeys(S, pi, r, c, mp) {
    verkürzt, wenn irgendwer der Singularität nahe ist oder ein Sieg angemeldet wurde. */
 function kiSingularityTurns(S, pi) {
   const p = S.players[pi];
-  if (p.dead) return 99;
+  if (p.dead || !forschungssiegAn(S)) return 99;       // Erstes Spiel, Stufe 2 und 3 (v120): kein Forschungssieg
   // je Feld der Partie (im Ersten Spiel bis Stufe 3 weniger)
   const nF = felderVon(S).length;
   if (p.kind === 'bot') {
@@ -665,7 +665,7 @@ function kiProgress(S, pi, K) {
   }
   // späte Partie: Zeitalter zählen mehr, die Singularität rückt näher
   const late = Math.min(1.8, 0.6 + S.round / 10);
-  return K.w.age * v * late + (ready === nF ? 25 : 0);
+  return K.w.age * v * late + (ready === nF && forschungssiegAn(S) ? 25 : 0);
 }
 /* Wie viel bringt eine Stadt? Ihr Anteil am Einkommen (Umland, das keine andere eigene Stadt
    berührt, und die Bevölkerung) über den Horizont, dazu die Bevölkerung selbst. */
@@ -811,7 +811,7 @@ function kiVictory(S, pi, K) {
   if (capitalsToWin(S) > 1) v += K.vGame * capitalsTaken(p) / capitalsToWin(S);
   // Wirtschaftssieg: Anteil an der Schwelle, steil zum Ende hin. Geprüft wird am Ende der
   // Runde (v85); der aktuelle Anteil ist dafür die beste Schätzung. Stufe 1 des Ersten Spiels
-  // (v117) kennt keinen Wirtschaftssieg.
+  // (v117) und seit v120 Stufe 3 kennen keinen Wirtschaftssieg.
   const w = worldPop(S);
   if (w > 0 && wirtschaftAn(S)) {
     const o = victoryOption(S, p);
@@ -823,6 +823,20 @@ function kiVictory(S, pi, K) {
   if (S.wo && p.cultureWin != null) v += K.vGame * 0.5;
   return v;
 }
+/* Was ein Nahrungsdefizit im Einkommen `y` je Runde kostet (v120, mustFeed): Wer füttern kann, muss es
+   decken – mit Münzen (Massenmedien, eine für FEED_COIN_RATE), was dann noch fehlt mit Wissenschaft
+   (Gentechnik, eins zu eins), höchstens was das Einkommen hergibt. Bis v119 kostete es nichts, und so
+   rechnete die KI auch. Ohne diese Technologien zählt die fehlende Nahrung selbst (kiValue). */
+function kiFutterkosten(p, y) {
+  let offen = Math.max(0, -y.food), coins = 0, sci = 0;
+  if (!offen || !canFeed(p)) return { sci, coins };
+  if (has(p, 'massenmedien')) {
+    coins = Math.min(Math.max(0, y.coins), Math.ceil(offen / FEED_COIN_RATE));
+    offen = Math.max(0, offen - coins * FEED_COIN_RATE);
+  }
+  if (has(p, 'gentechnik')) sci = Math.min(Math.max(0, y.sci), offen);
+  return { sci, coins };
+}
 /* Der Wert eines Spielstands für Reich pi. Nicht enthalten: übrige Ressourcen – sie verfallen
    am Zugende und sind nur so viel wert, wie man mit ihnen noch anfängt. */
 function kiValue(S, pi, K) {
@@ -830,7 +844,8 @@ function kiValue(S, pi, K) {
   if (p.dead || !citiesOf(S, pi).length) return -K.vGame;
   const y = baseIncome(S, pi);
   const food = canFeed(p) ? Math.max(0, y.food) : y.food;
-  let v = K.H * (K.w.sci * y.sci + K.w.food * food + K.w.coins * y.coins);
+  const futter = kiFutterkosten(p, y);          // ein Defizit muss gedeckt werden (v120)
+  let v = K.H * (K.w.sci * (y.sci - futter.sci) + K.w.food * food + K.w.coins * (y.coins - futter.coins));
   const cities = citiesOf(S, pi);
   v += K.w.pop * popOf(S, pi) + K.w.city * cities.length;
   let nt = 0;
@@ -977,6 +992,15 @@ function kiCandidates(S, pi, K, memo, billig) {
    Arten zu wählen. */
 function kiFreeTechChoices(S, pi, K) {
   return freeTechOptions(S, pi);
+}
+/* Erst versorgen (v120, mustFeed): ein Nahrungsdefizit decken, bevor die KI etwas anderes tut – zu
+   Zugbeginn und nach jeder Aktion (eine Forschung kann Gentechnik oder Massenmedien erst gebracht haben).
+   Münzen zuerst: eine deckt FEED_COIN_RATE, eine Wissenschaft nur eins. */
+function kiFeedDeficit(S, pi) {
+  if (!mustFeed(S, pi)) return;
+  const p = ensureFoodState(S, pi);
+  if (has(p, 'massenmedien') && p.res.coins > 0) coverPop(S, pi, 'coins', Math.ceil(p.foodDeficit / FEED_COIN_RATE));
+  if (p.foodDeficit > 0 && has(p, 'gentechnik') && p.res.sci > 0) coverPop(S, pi, 'sci', p.foodDeficit);
 }
 /* Mit Massenmedien (1 Münze ernährt 3) oder Gentechnik (1 Wissenschaft ernährt 1) Nahrung
    freimachen, bevor Nahrung gebraucht wird. Massenmedien ist fast immer der bessere Kurs
@@ -1791,6 +1815,7 @@ function kiPlan(S, pi, K, notes, memo) {
     const methodeVorher = kiMethodeOffen(S, pi);
     const err = pick.c.run(S);
     if (err) { failed.add(pick.c.tag); continue; }
+    kiFeedDeficit(S, pi);                         // hat die Aktion das Füttern erst gebracht? (v120)
     if (military) {
       for (const a of armiesOf(S, pi)) if (before.get(a.id) !== a.r + ',' + a.c) memo.committed.add(a.id);
       // wer schon am Ziel stand und stehen bleiben sollte, bleibt auch stehen
@@ -1812,6 +1837,7 @@ function kiPlan(S, pi, K, notes, memo) {
         if (!kiImBuendel(x, pick)) continue;
         if (S.over || (!methodeVorher && kiMethodeOffen(S, pi))) break;
         x.c.run(S);
+        kiFeedDeficit(S, pi);
       }
     }
   }
@@ -1887,13 +1913,16 @@ function kiTurn(S, pi) {
   const p = S.players[pi];
   kiSeedRng(S, pi);
   if (p.dead || S.over) return;
+  kiFeedDeficit(S, pi);                           // erst versorgen, dann alles andere (v120)
   const notes = [];
   /* Chinas Mandat des Himmels (v111): übrige Ressourcen zählen in kiValue nicht – das Einsammeln
      allein sähe also nie nach etwas aus. Deshalb eine feste Regel, GESCHÄTZT, nicht gemessen: ab
      Runde KI_CHINA_ROUND (KI gegen KI endet im Median in Runde 6, ANNAHMEN.md v107), sonst, wenn
      die Partie mit dieser Runde endet (angemeldeter Sieg). Danach plant die KI wie immer. */
-  if (incomeNowOpen(p) && (S.round >= KI_CHINA_ROUND || S.endRound === S.round) && !collectIncomeNow(S, pi))
+  if (incomeNowOpen(p) && (S.round >= KI_CHINA_ROUND || S.endRound === S.round) && !collectIncomeNow(S, pi)) {
     notes.push(T('sammelt Einkommen sofort ein'));
+    kiFeedDeficit(S, pi);
+  }
   const K = kiContext(S, pi);
   const memo = {};
   kiPlan(S, pi, K, notes, memo);
@@ -1919,6 +1948,7 @@ function kiUsePicks(S, pi, K) {
     if (!best) break;
     const err = byFree ? useFreePick(S, pi, best.t.k) : useBackPick(S, pi, best.t.k);
     if (err) break;
+    kiFeedDeficit(S, pi);
   }
 }
 

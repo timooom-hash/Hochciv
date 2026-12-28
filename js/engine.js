@@ -538,6 +538,7 @@ function rollSetup(cfg) {
 }
 /* Je Feld der Partie eine Technologie der Moderne (im Ersten Spiel bis Stufe 3 weniger Felder, v117). */
 function singularityReady(p, S) {
+  if (!forschungssiegAn(S)) return false;            // Erstes Spiel, Stufe 2 und 3 (v120)
   return felderVon(S).every((_, f) => TECHS.some(t => t.f === f && t.age === 3 && p.techs[t.k]));
 }
 function researchable(S, pi) {
@@ -547,10 +548,12 @@ function researchable(S, pi) {
   return out;
 }
 function doResearch(S, pi, tk) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const p = S.players[pi];
   if (evActive(S, pi, 'dunkles_zeitalter')) return T('Dunkles Zeitalter: Diese Runde kann nicht geforscht werden.');
   const tech = tk === 'singularitaet' ? SINGULARITY : TECH_BY_KEY[tk];
   if (!tech) return 'Unbekannte Technologie.';
+  if (tk === 'singularitaet' && !forschungssiegAn(S)) return T('In dieser Partie gibt es keinen Forschungssieg.');   // Erstes Spiel (v120)
   if (!techActive(S, tech)) return T('Diese Technologie gehört zur Weltwunder-Erweiterung.');
   /* v114 behoben: Bis v113 ließ sich eine Technologie, die man schon hatte, noch einmal bezahlen. Die
      Oberfläche bietet nur Erforschbares an, aber die KI bündelt Aktionen eines Planungsschritts
@@ -595,6 +598,7 @@ function grantTech(S, pi, tk, quelle, opts) {
   const p = S.players[pi];
   const tech = tk === 'singularitaet' ? SINGULARITY : TECH_BY_KEY[tk];
   if (!tech) return 'Unbekannte Technologie.';
+  if (tk === 'singularitaet' && !forschungssiegAn(S)) return T('In dieser Partie gibt es keinen Forschungssieg.');   // Erstes Spiel (v120)
   if (!techActive(S, tech)) return T('Diese Technologie gehört zur Weltwunder-Erweiterung.');
   if (p.techs[tk]) return T('Schon erforscht.');
   applyTech(S, pi, tech, quelle, opts);
@@ -622,6 +626,7 @@ function freeTechOptions(S, pi) {
   return researchable(S, pi);
 }
 function useFreeTech(S, pi, tk) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const p = S.players[pi];
   if (!freeTechOptions(S, pi).some(t => t.k === tk)) return T('Nicht möglich.');
   const err = grantTech(S, pi, tk, 'Freie Forschung');
@@ -649,6 +654,7 @@ function backPickOptions(S, pi) {
   return bp ? backPickPool(S, p, bp) : [];
 }
 function useBackPick(S, pi, tk) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const p = S.players[pi];
   const bp = backPick(p, S);
   if (!bp || !backPickPool(S, p, bp).some(t => t.k === tk)) return T('Nicht möglich.');
@@ -1058,6 +1064,9 @@ function ensureFoodState(S, pi) {
      EINHEITEN. Bis v63 war beides dasselbe (Kurs 1:1); ein Spielstand von damals bekommt
      die Einheiten deshalb aus der Deckung. */
   if (!p.popSpent) p.popSpent = Object.assign({ sci: 0, coins: 0 }, p.popCoveredBy);
+  /* Nichts gedeckt heißt nichts eingesetzt (v120): in einem Spielstand von vorher können dort noch die
+     Einheiten des vorigen Zugs stehen (siehe beginTurn) */
+  if (!S.altFutter) for (const k of ['sci', 'coins']) if (!p.popCoveredBy[k]) p.popSpent[k] = 0;
   if (p.popDefPart == null) p.popDefPart = 0;
   return p;
 }
@@ -1128,6 +1137,24 @@ function uncoverPop(S, pi, kind, einheiten) {
   p.popSpent[kind] = gesetzt - einheiten;
   return null;
 }
+/* Erst versorgen (v120, Anweisung des Autors): Wer ein Nahrungsdefizit hat und füttern kann (Gentechnik,
+   Massenmedien), deckt es, bevor er irgendetwas anderes tut – bis v119 kostete ein ungedecktes Defizit
+   nichts, und niemand musste es decken. „Genug" heißt: bis das Defizit weg ist; reichen Münzen und
+   Wissenschaft dafür nicht, so viel, wie da ist (dann ist nichts mehr einzusetzen, und der Zug geht weiter).
+   Gefragt wird der Stand, nicht der Zugbeginn: Wer mitten im Zug Gentechnik oder Massenmedien erforscht
+   und ein Defizit hat, deckt es vor der nächsten Aktion. Jede Aktion fragt feedFirst zuerst, das Zugende
+   über blockingIssues; frei sind nur coverPop und uncoverPop. Gilt für Menschen und KI (kiFeedDeficit),
+   Bots zahlen nichts. `altFutter`: das Analysebrett spielt eine Partie von vor v120 nach – mit den Aktionen,
+   die damals erlaubt waren (js/analyse.js). */
+function mustFeed(S, pi) {
+  const p = S.players[pi];
+  if (!(p.foodDeficit > 0) || p.kind === 'bot' || !canFeed(p) || S.altFutter) return false;
+  return popOpen(p) > 0 && feedSources(S, pi).some(q => q.have > 0);
+}
+// Der Grund, aus dem eine Aktion noch nicht geht – oder null
+function feedFirst(S, pi) {
+  return mustFeed(S, pi) ? T('Erst die Bevölkerung versorgen: %s 🌾 fehlen.', S.players[pi].foodDeficit) : null;
+}
 /* Nahrungseinkommen ohne die Wirkungen des laufenden Ereignisses und ohne den
    Taj-Mahal-Rundenbonus – also der Wert, der auch nach dieser Runde noch gilt.
    Die Nahrungsgrenze muss darauf beruhen: eine Dürre dauert eine Runde, die Stadt
@@ -1194,6 +1221,9 @@ function beginTurn(S) {
   p.popCovered = 0;
   p.popCoveredBy = { sci: 0, coins: 0 };
   p.popDefPart = 0;
+  /* Auch die eingesetzten Einheiten gehören dem vorigen Zug (v120, gemeldet vom Autor): bis v119 blieben
+     sie stehen, und „10 Münzen zurücknehmen" gab im nächsten Zug 10 Münzen, die niemand eingesetzt hatte. */
+  if (p.popSpent && !S.altFutter) p.popSpent = { sci: 0, coins: 0 };
   if (p.foodDeficit)
     log(S, 'warn', T('Nahrungsdefizit von %s', p.foodDeficit) +
       (canFeed(p) ? T(' – die Bevölkerung kann aus Wissenschaft/Münzen versorgt werden.')
@@ -1406,6 +1436,7 @@ function armyReach(S, army) {
   return out;
 }
 function moveArmy(S, army, r, c) {
+  const hunger = feedFirst(S, army.owner); if (hunger) return hunger;   // erst versorgen (v120)
   const reach = armyReach(S, army);
   const k = key(r, c);
   if (!reach.has(k)) return T('Feld nicht erreichbar.');
@@ -1559,6 +1590,7 @@ function usaBonus(S, pi) {
 /* mode: 'free' erzwingt kostenloses Wachstum (nur wenn Kontingent offen),
    'paid' erzwingt bezahltes Wachstum, sonst automatisch (gratis zuerst). */
 function growCity(S, pi, city, mode) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   if (mode === 'free') {
     if (!freeGrowthAvailable(S, pi, city)) return T('Kein kostenloses Wachstum verfügbar.');
     const blocked = growBlockReason(S, pi, city); if (blocked) return blocked;
@@ -1856,6 +1888,7 @@ function foundSiteError(S, pi, r, c) {
   return null;
 }
 function foundCity(S, pi, r, c) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const err = canFound(S, pi, r, c); if (err) return err;
   const cost = foundCost(S, pi, r, c);
   if (!pay(S, pi, 'food', cost)) return T('Zu wenig Nahrung.');
@@ -1922,6 +1955,7 @@ function spawnFreeArmies(S, pi) {
   return n;
 }
 function buildArmy(S, pi, city) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   if (!militaerAn(S)) return T('In dieser Partie gibt es keine Armeen.');   // Erstes Spiel, Stufe 1 und 2 (v117)
   if (!city || city.owner !== pi) return T('Nur in eigener Stadt.');
   if (armyAt(S, city.r, city.c)) return T('Dort steht schon eine Armee.');
@@ -1941,6 +1975,7 @@ function powerPrice(S, pi) {
 }
 const powerDecay = p => techZahl(p, 'machtVerlust', POWER_DECAY, Math.max);
 function buyPower(S, pi, n = 1) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   if (!militaerAn(S)) return T('In dieser Partie gibt es keine Macht.');    // Erstes Spiel, Stufe 1 und 2 (v117)
   const price = powerPrice(S, pi) * n;
   if (!pay(S, pi, 'coins', price, payOpts(S, pi))) return T('Zu wenig Münzen.');
@@ -1972,6 +2007,7 @@ function roadTarget(S, pi, r, c) {
 }
 function canBuildRoads(p) { return has(p, 'rad') || has(p, 'eisenbahn'); }
 function buildRoad(S, pi, r, c, target) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const p = S.players[pi];
   if (target === 1 && !has(p, 'rad')) return T('Rad noch nicht erforscht.');
   if (target === 2 && !has(p, 'eisenbahn')) return T('Eisenbahn noch nicht erforscht.');
@@ -2011,6 +2047,7 @@ function sacrificeError(S, pi, city) {
   return null;
 }
 function sacrifice(S, pi, city) {           // Sklaverei
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const p = S.players[pi];
   const err = sacrificeError(S, pi, city); if (err) return err;
   city.pop--; city.sacrificed = S.round; p.res.coins += SLAVERY_COINS;
@@ -2048,6 +2085,7 @@ function claimsLeft(S, pi) {
   return max - (p.claimRound === S.round ? p.claimCount || 0 : 0);
 }
 function claimTile(S, pi, r, c) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const p = S.players[pi];
   if (!claimMax(S, pi)) return T('Kolonialismus nicht erforscht.');
   // X ist kein Feld – beansprucht würde es über S.bought doch wieder zum Gebiet (v73)
@@ -2070,6 +2108,7 @@ function claimTile(S, pi, r, c) {
    den kostenlosen Aktionen, nach denen das Zugende fragt (freeActions): wann, ist hier die Wahl. */
 const incomeNowOpen = p => !!p && p.civ === 'china' && hasAbil(p, 'china', 'basis') && p.incomeNowUsed == null;
 function collectIncomeNow(S, pi) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const p = S.players[pi];
   if (!(p.civ === 'china' && hasAbil(p, 'china', 'basis'))) return T('Das kann nur China.');
   if (p.incomeNowUsed != null) return T('Schon eingesammelt – einmal je Partie.');
@@ -2117,6 +2156,7 @@ function copyableTechs(S, pi) {
 }
 // `way`: 'internet' | 'spionage' | 'kundschafterei'; ohne Angabe der billigste offene
 function copyTech(S, pi, tk, way) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const p = S.players[pi];
   if (way && has(p, way) && (p.copied || {})[way] === S.round) return T('Diese Runde schon per %s kopiert.', TECH_BY_KEY[way].n);
   if (!way && COPY_WAYS.some(w => has(p, w.k)) && !copyWaysOpen(S, pi).length) return T('Diese Runde schon kopiert.');
@@ -2150,6 +2190,7 @@ function freeActions(S, pi) {
   return out;
 }
 function nuke(S, pi, r, c) {                // Atomwaffen
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const p = S.players[pi];
   if (!has(p, 'atomwaffen')) return T('Atomwaffen nicht erforscht.');
   if (evNukeBan(S, pi)) return T('Atomwaffenproteste: Atomwaffen können nicht mehr eingesetzt werden.');
@@ -2471,6 +2512,9 @@ function techEffect(t, S) {
   // alter Techtree (Tutorial): die Methode von bis v96 (v97)
   if (t.k === 'wiss_methode' && S && S.oldTree)
     return T('Techkosten %s (je Zeitalter)', OLD_METHOD_DISCOUNT.map(n => '−' + n).join('/'));
+  // ohne Singularität (Erstes Spiel, Stufe 2 und 3 – v120) auch ohne ihren Rabatt, den letzten der Reihe
+  if (t.k === 'wiss_methode' && !forschungssiegAn(S))
+    return T('Techkosten %s (je Zeitalter)', METHOD_DISCOUNT.slice(0, 4).map(n => '−' + n).join('/'));
   return t.e;
 }
 /* Der ganze Wirkungstext für den Regelbogen (v96, Anweisung des Autors): `voll`, wo die Kachel
@@ -2594,6 +2638,8 @@ function resolveClaims(S) {
    mehr beendbar (eingeschlossene Insel, alles ringsum besetzt, keine Bewegung mehr übrig). */
 function blockingIssues(S, pi) {
   const out = [];
+  const hunger = feedFirst(S, pi);          // ein Nahrungsdefizit, das sich decken lässt (v120)
+  if (hunger) out.push(hunger);
   for (const a of armiesOf(S, pi)) {
     if (!cityAt(S, a.r, a.c)) continue;
     const raus = [...armyReach(S, a).keys()].map(unkey)

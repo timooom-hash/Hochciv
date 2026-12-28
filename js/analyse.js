@@ -92,10 +92,15 @@ function histNachspielen(S, act) {
   HIST_TIEFE++;
   try { return HIST_ROH[act.f].apply(null, [S].concat(act.a.map(a => histArgEin(S, a)))); } finally { HIST_TIEFE--; }
 }
+/* Vor v120 musste niemand sein Nahrungsdefizit decken, und eine Deckung vom vorigen Zug ließ sich
+   zurücknehmen. Eine Aufzeichnung von damals enthält womöglich beides – nachgespielt wird sie deshalb ohne
+   die neue Regel (S.altFutter, mustFeed in js/engine.js); sonst fehlten dem Brett diese Aktionen. */
+const histAlt = hist => !(parseInt(String(hist.app || 'v0').slice(1), 10) >= 120);
 /* Der Stand der Partie nach `n` Aktionen, nachgespielt (Tests, Brett): mit den Würfeln der Partie. */
 function histStand(hist, n) {
   const X = JSON.parse(hist.start);
   X.analyse = true;
+  if (histAlt(hist)) X.altFutter = true;
   const vorher = ANALYSE_WUERFE;
   ANALYSE_WUERFE = { tape: hist.tape, seed: X.seed };
   try { for (let i = 0; i < Math.min(n == null ? Infinity : n, hist.acts.length); i++) histNachspielen(X, hist.acts[i]); }
@@ -134,6 +139,7 @@ function anOeffnen(ende) {
   // die Hauptlinie einmal durchspielen: Beschriftungen, Zugenden merken
   const X = JSON.parse(h.start);
   X.analyse = true;
+  if (histAlt(h)) X.altFutter = true;
   anDanach(X, knoten.get(0));
   AN.still = true;
   try {
@@ -187,6 +193,7 @@ function anStand(id) {
   while (!AN.cache.has(k)) { weg.push(k); k = AN.knoten.get(k).p; }
   const X = JSON.parse(AN.cache.get(k));
   X.analyse = true;
+  if (histAlt(AN.ende.hist)) X.altFutter = true;      // der gemerkte Anfang trägt es noch nicht
   AN.still = true;
   try { for (let i = weg.length - 1; i >= 0; i--) anSchritt(X, AN.knoten.get(weg[i])); } finally { AN.still = false; }
   return X;

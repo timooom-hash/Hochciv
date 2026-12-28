@@ -298,6 +298,7 @@ function canBuildWonder(S, pi, city, wk, opts) {
   return null;
 }
 function buildWonder(S, pi, city, wk, opts) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const err = canBuildWonder(S, pi, city, wk, opts);
   if (err) return err;
   const p = S.players[pi], w = WONDER_BY_KEY[wk];
@@ -424,6 +425,7 @@ function freePickOptions(S, pi) {
   });
 }
 function useFreePick(S, pi, tk) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
   const p = S.players[pi];
   const pick = freePick(p);
   if (!pick || !freePickOptions(S, pi).some(t => t.k === tk)) return T('Nicht möglich.');

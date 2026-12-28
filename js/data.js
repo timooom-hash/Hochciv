@@ -2,7 +2,7 @@
 // Required Notice: Copyright 2026 Thomas Pantle
 /* Version der App. Sie steht im Hauptmenü und muss zur VERSION in sw.js passen –
    ein Test bindet beide aneinander, damit sie nicht auseinanderlaufen. */
-const APP_VERSION = 'v119';
+const APP_VERSION = 'v121';
 
 /* Hochzeivilization – Spieldaten
    Alle Werte aus den Originalregeln (Regelheft + Technologiebogen).
@@ -281,24 +281,30 @@ const YIELD_CHAINS = {};
    · felder – so viele Felder des Bogens von vorn: Forschung und Produktion, in Stufe 3 dazu Militär
    · ohne – Technologien, die es in der Stufe nicht gibt (Stufe 1: elf aus Forschung und Produktion)
    · wachstum – Bevölkerungswachstum · militaer – Armeen, Macht und Militärsieg
-   · wirtschaft – Wirtschaftssieg · faehigkeiten – Zivilisationsfähigkeiten
+   · wirtschaft – Wirtschaftssieg · forschung – Forschungssieg (ohne ihn gibt es keine Singularität)
+   · faehigkeiten – Zivilisationsfähigkeiten
    · singularitaet – ihre Kosten, wo sie von SINGULARITY_BASE abweichen. Stufe 1 (Rückfrage beim Autor, nach
      einer Messung): ohne Wachstum bleibt jede Stadt bei 1 Bevölkerung, das Einkommen steht etwa ab Runde 7
      bei 30 bis 115 Wissenschaft je Zug – 120 bezahlte keines von 60 Reichen (KI gegen KI, 30 Partien), die
      Stufe endete nie. Mit 60 können es 52 von 60, im Median ab Runde 7.
+   Seit v120 (Anweisung des Autors) hat jede der ersten drei Stufen genau ihren Siegweg: 1 den Forschungs-,
+   2 den Wirtschafts-, 3 den Militärsieg (bis v119 in 2 dazu den Forschungssieg, in 3 alle drei). Die
+   Siegschwelle der Stufe 2 bleibt die des Duells (Rückfrage beim Autor, nach einer Messung – ANNAHMEN.md).
+   Die Oberfläche nennt die Stufen seit v120 „Kapitel".
    Ändert sich hier etwas, ändern sich die Texte der Erklärungen und die Tests mit. */
 const LEHR_OHNE = ['philosophie', 'alchemie', 'wiss_methode', 'computertechnik', 'gentechnik',
   'rad', 'keramik', 'gilden', 'dampfmaschine', 'eisenbahn', 'verbundwerkstoffe'];
 const LEHR_REGELN = {
-  1: { felder: 2, ohne: LEHR_OHNE, wachstum: false, militaer: false, wirtschaft: false, faehigkeiten: false, singularitaet: 60 },
-  2: { felder: 2, ohne: [], wachstum: true, militaer: false, wirtschaft: true, faehigkeiten: false },
-  3: { felder: 3, ohne: [], wachstum: true, militaer: true, wirtschaft: true, faehigkeiten: false },
+  1: { felder: 2, ohne: LEHR_OHNE, wachstum: false, militaer: false, wirtschaft: false, forschung: true, faehigkeiten: false, singularitaet: 60 },
+  2: { felder: 2, ohne: [], wachstum: true, militaer: false, wirtschaft: true, forschung: false, faehigkeiten: false },
+  3: { felder: 3, ohne: [], wachstum: true, militaer: true, wirtschaft: false, forschung: false, faehigkeiten: false },
 };
 // Die Regeln der Stufe – null außerhalb des Ersten Spiels und in Stufe 4 (dort die normale Partie)
 const lehrRegel = S => (S && S.lehr && LEHR_REGELN[S.lehr.stufe]) || null;
 const wachstumAn = S => { const R = lehrRegel(S); return !R || R.wachstum; };
 const militaerAn = S => { const R = lehrRegel(S); return !R || R.militaer; };
 const wirtschaftAn = S => { const R = lehrRegel(S); return !R || R.wirtschaft; };
+const forschungssiegAn = S => { const R = lehrRegel(S); return !R || R.forschung; };     // v120: gibt es die Singularität?
 const faehigkeitenAn = S => { const R = lehrRegel(S); return !R || R.faehigkeiten; };
 // Die Felder dieser Partie: im Ersten Spiel bis Stufe 3 die ersten von FIELDS, sonst alle (auch ohne Spielstand)
 const felderVon = S => lehrRegel(S) ? FIELDS.slice(0, lehrRegel(S).felder) : FIELDS;
@@ -308,7 +314,8 @@ const felderVon = S => lehrRegel(S) ? FIELDS.slice(0, lehrRegel(S).felder) : FIE
    Im Ersten Spiel (v117) nur die Felder der Stufe, ohne ihre gestrichenen Technologien. */
 function techActive(S, t) {
   const R = lehrRegel(S);
-  if (R && t.k !== 'singularitaet' && (t.f >= R.felder || R.ohne.includes(t.k))) return false;
+  if (t.k === 'singularitaet') return forschungssiegAn(S);
+  if (R && (t.f >= R.felder || R.ohne.includes(t.k))) return false;
   return !t.wo || !!(S && S.wo);
 }
 function techPool(S) { return TECHS.filter(t => techActive(S, t)); }

@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Required Notice: Copyright 2026 Thomas Pantle
 /* ================================================================== Erstes Spiel (v117, v118)
-   Anweisung des Autors: vier Stufen, frei wählbar, jede eine eigene Partie 1 gegen 1 gegen die KI auf der
+   Anweisung des Autors: vier Stufen – in der Oberfläche seit v120 „Kapitel", eines nach dem anderen
+   freigeschaltet (lehrFrei, js/ui/lehrgang.js) –, jede eine eigene Partie 1 gegen 1 gegen die KI auf der
    Plättchenkarte – von der Seite aus gegen die leichte; du ziehst immer zuerst (Rückfrage beim Autor).
    In v117 als „Alternatives Tutorial" neben dem Ersten Spiel mit drei Wegen, seit v118 ist es das Erste
    Spiel (die Wege und das vereinfachte Spiel sind entfallen):
    1. Forschung und Expansion – ohne Armeen, Macht, Militär- und Spezialfeld, Wachstum, Wirtschafts- und
       Militärsieg, Fähigkeiten und ohne elf Technologien aus Forschung und Produktion (LEHR_OHNE)
-   2. Wachstum und Wirtschaftssieg – dazu die elf Technologien, Wachstum und Wirtschaftssieg
-   3. Militär – dazu das Militärfeld samt Armeen, Macht und Militärsieg
+   2. Wachstum und Wirtschaftssieg – dazu die elf Technologien, Wachstum und Wirtschaftssieg (seit v120
+      ohne Singularität)
+   3. Militär – dazu das Militärfeld samt Armeen, Macht und Militärsieg (seit v120 ohne Wirtschaftssieg)
    4. Spezial – die normale Partie; du spielst England mit Seemacht und legst dein Startplättchen selbst
+   Gewonnen wird in Stufe 1 bis 3 nur auf ihrem Weg (v120): Forschungs-, Wirtschafts-, Militärsieg.
    Die Regeln der Stufen stehen in js/data.js (LEHR_REGELN) und greifen über lehrRegel an wenigen Stellen in
    engine.js und ki.js; hier: der Aufbau einer Partie, die Karte mit vorab gewählter Lage und Hauptstadt
    (Stufe 1 bis 3) und die Spieltipps, die zur Stufe passen. Die Erklärungen: js/ui/lehrgang.js. */
@@ -121,6 +124,7 @@ function lehrTipps(S) {
   const woerter = ['Wunder', 'Ereignis']
     .concat(R.militaer ? [] : ['Armee', 'Macht', 'verteidig', 'Verteidig', 'Offensive', 'Defensive', 'Belager', 'Flank'])
     .concat(R.wirtschaft ? [] : ['Wirtschaftssieg'])
+    .concat(R.forschung ? [] : ['Singularität', 'Forschungssieg'])
     .concat(R.wachstum ? [] : ['Wachstum'])
     .concat(R.ohne.includes('rad') ? ['Straße'] : []);
   const buchstabe = /[A-Za-zÄÖÜäöüß]/;
