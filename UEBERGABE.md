@@ -1,4 +1,4 @@
-# Hochzeivilization — Projekt-Übergabe (Stand 18.12., `sw.js` v119)
+# Hochzeivilization — Projekt-Übergabe (Stand 28.12., `sw.js` v121)
 
 Dieses Dokument ist so geschrieben, dass es in einen neuen Chat kopiert werden kann.
 
@@ -10,7 +10,7 @@ Home-Bildschirm hinzugefügt** (PWA, funktioniert offline). Vollständige Regel-
 automatischen Bots, Solo-gegen-Bots und Hotseat für 2–4 Menschen. Oberfläche **deutsch
 und englisch** (zwei Flaggen im Hauptmenü, Deutsch ist Vorgabe und Quelle).
 
-## Letzte Sitzungen auf einen Blick (v61 → v119)
+## Letzte Sitzungen auf einen Blick (v61 → v121)
 
 Für den Einstieg in einen neuen Chat – was sich zuletzt getan hat, in dieser Reihenfolge:
 
@@ -72,8 +72,19 @@ Für den Einstieg in einen neuen Chat – was sich zuletzt getan hat, in dieser 
 | v117 | Anweisung des Autors (14.12.), fünf Rückfragen vorab: **Alternatives Tutorial** – auf der Seite „Erstes Spiel“ unter „Vereinfachtes Spiel“ eine Seite mit vier Stufen (Forschung und Expansion · Wachstum und Wirtschaftssieg · Militär · Spezial), je eine Partie 1 gegen 1 gegen die leichte KI auf der Plättchenkarte; was die Stufe neu bringt, erklärt ein Popup mit „OK“ (`js/lehrgang.js`: `lehrCfg`, `lehrPlatz`, `lehrTipps`; `js/ui/lehrgang.js`: `lehrSeite`, `lehrPruefen`, `lehrPopup`, `LEHR_TECH`; Regeln `LEHR_REGELN`, `lehrRegel`, `wachstumAn`, `militaerAn`, `wirtschaftAn`, `faehigkeitenAn` in `js/data.js`). Stufe 1: Singularität 60 (gemessen: 120 bezahlte kein Reich) | Modus + Oberfläche |
 | v118 | Anweisung des Autors (14.12.), vier Rückfragen vorab: hinter **Erstes Spiel** nur noch die vier Stufen (v117); das Erste Spiel mit drei Wegen (`js/firstgame.js`) und das vereinfachte Spiel (`js/einfach.js`) sind samt Regeln, Panel, Haken, Übersetzungen, Stilen und Tests gestrichen, Spielstände davon gehen nicht weiter (`alteModiAufraeumen`). Spielende einer Stufe: „Nochmal spielen“ eine Stufe schwerer wie sonst, dazu „Weiter: n. …“ gegen dieselbe KI – nach einem Sieg rot und oben, nach einer Niederlage umgekehrt (`gameOver`, `startLehr(stufe, kiLevel)`, `lehrCfg(…, kiLevel)`). `endTutorialPanel` heißt `uiZuruecksetzen`, `techFeld` ist fort (`t.f`) | Modus + Oberfläche |
 | v119 | Anweisung des Autors (18.12.): aus der **Bewässerung** (Gebirge +1 Nahrung) wird der **Bergbau** (Gebirge +1 Münze, englisch Mining) – Feld, Zeitalter, Kosten gleich. Schlüssel `bergbau` (`TECHS`, `YIELD_TECHS`, `OLD_TECH_COSTS`, `DATA_EN.tech`); `migrateState` benennt `bewaesserung` in Spielständen um (Technologien, Verfügbarkeit, Würfelzähler, Aufzeichnung) | Regel |
+| v120 | Neun Anweisungen des Autors (28.12.), vier Rückfragen vorab: **Atomschlag** mit dem Blitz auf der Karte (`atomZeigen`); **erst versorgen** – ein Nahrungsdefizit ist mit Gentechnik oder Massenmedien vor jeder anderen Aktion zu decken (`mustFeed`, `feedFirst`; KI: `kiFeedDeficit`), dazu der gemeldete Fehler, dass sich eine Umwandlung im nächsten Zug „zurücknehmen“ ließ (`p.popSpent`); Erstes Spiel: **Kapitel 1–4**, nacheinander freigeschaltet (`lehrTitel`, `lehrFrei`), in 1 bis 3 nur ihr eigener **Siegweg** (`forschungssiegAn`), Kapitel 2 sagt klarer, dass am Rundenende geprüft wird; **Vorschau** jeder Technologie beim Zeigen und Halten (`js/ui/vorschau.js`, Texte `LEHR_TECH`/`lehrErtrag`); **Gründungsmodus** mit Stadtumriss, Glühbirne, Weizenbündel (`CITY_OUTLINE`, `YIELD_FORM`, `yieldMark`); **ein Blatt** für freie Felder in beiden Modi (`siedelKopf`, `openTile`); **Technologiebogen aus Karten**, nach Kosten ausgerichtet, neues Zeitalter wird aufgedeckt (`techBoardHTML`, `bogenAufdecken`) | Oberfläche + Regel + Fehler |
+| v121 | Anweisung des Autors (28.12.): der **Technologiebogen** liegt wieder auf dem Papier der übrigen Fenster (wie bis v119) statt auf Grün; dafür sind die **Karten sandfarben** (`--karte`) – auch Weltwunder und die Wahl einer kostenlosen Technologie. Nebenbei: der Schatten der Karten lugt beim Rollen nicht mehr neben der Kopfzeile hervor | Oberfläche |
 | v114 | Sechs Anweisungen des Autors (1.12.), vier Rückfragen vorab: **Hauptstadt** verteidigt wie jede Stadt (`CAPITAL_DEFENSE` entfällt) und fällt erst nach **drei gewonnenen Belagerungen, auch mit Pausen** – je Angreifer, nie zurückgesetzt (`siegeHitsNeeded`, `CAPITAL_SIEGE_HITS`; KI: `kiSiegeOneLeft`; Erstes Spiel: Militärweg in Runde 7); **Eisenbahn 1/10** je Schritt (`RAIL_STEP`, gerundet); **übersprungene Zeitalter** werden mitgewürfelt, wenn eine Technologie aus einem ungewürfelten Zeitalter kommt (Kopieren, Bibliothek; `rollAgesUpTo`, `p.rolled`); **Venedig wächst doppelt so oft** (`VENICE_GROWTH`); **Deutschland stapelt auch Militär und Spezial** (`techZahl`: Machtverlust 1/6, Macht 2, Bewegung 12, Armeen 1 × Anzahl, Erobern +1, Sieg `beide` 3/5 · 3/7 · 1/3). Dabei behoben: `doResearch` nahm Erforschtes noch einmal an (KI-Bündel). Neu im Stadtblatt: Treffer anderer an der eigenen Stadt | Regel + KI + Fehler |
 | v113 | Anweisung des Autors (26.11.), zwei Runden Rückfragen vorab: **Vereinfachtes Spiel** auf der Seite „Erstes Spiel" (abgesetzt, ohne Unterzeile) – 1 gegen 1 gegen die KI auf einer gespiegelten Zufallskarte 10 × 16 nur aus Grasland, Meer und Gebirge (mit kleinen Binnenmeeren, Land in einem Stück), keine Fähigkeiten, keine Straßen, kein Wirtschaftssieg; **zwei Bäume** (Forschung & Produktion, Militär & Spezial) mit 18 + 19 Technologien, fünf Kosten nur dort anders (`js/einfach.js`, `EINFACH_TECHS`/`EINFACH_KOSTEN`/`techFeld`, `S.einfach`). Andere Spielarten unverändert, geprüft mit dem neuen `tools_gegenprobe.js` (39 Partien, 128 Bildschirme alt gegen neu) | Modus + Oberfläche |
+
+Neu in v121: der Grund des Technologiebogens (unter „Was das Spiel heute kann" beim Technologiebogen von v120),
+eine Fragilität, ausführlich in `ANNAHMEN.md` (Abschnitt „Technologiebogen: Grund wieder Papier, die Karten
+sandfarben (v121)").
+
+Neu in v120: der erste Punkt unter „Was das Spiel heute kann", ausführlich in `ANNAHMEN.md` (Abschnitt
+„Atomblitz auf der Karte · erst versorgen · Kapitel · Vorschau · Gründen · Karten (v120)"), die Zeile
+`js/ui/vorschau.js` in der Dateitabelle, sechs Fragilitäten neu, eine ergänzt, zwei Einträge in der
+Bug-Historie, der offene Punkt 1 entschieden, die Punkte 90 bis 92.
 
 Neu in v115: der erste Punkt unter „Was das Spiel heute kann", ausführlich in `ANNAHMEN.md` (Abschnitt
 „Hauptstadt doppelt · Stadtnamen · Belagerungsplakette · Lizenz · Analysebrett · Dampfmaschine und
@@ -266,7 +277,7 @@ Territoriumsklausel) hat der Autor in v104 entschieden.
   Danach `npm install jsdom --no-fund --no-audit` — für `smoke.js` und `check_single.js` nötig.
   Am besten im **Elternordner** (`cd /home/claude`): Node findet es dort über die
   Verzeichnissuche, und `node_modules` kann gar nicht erst ins Paket rutschen (so in v69).
-- **Deliverables in `/mnt/user-data/outputs/`:** Ordner `hochzeivilization/` (52 Dateien),
+- **Deliverables in `/mnt/user-data/outputs/`:** Ordner `hochzeivilization/` (53 Dateien),
   `hochzeivilization.zip`, und `hochzeivilization-einzeldatei.html` — Letzteres ist, was der
   Autor tatsächlich aufs iPad lädt.
 - **Wichtig beim Paketieren:** `node_modules` und `package*.json` ausschließen
@@ -278,37 +289,38 @@ Territoriumsklausel) hat der Autor in v104 entschieden.
 
 | Datei | Zeilen | Inhalt |
 |---|---|---|
-| `js/i18n.js` | 1313 | Sprachen: `LANG`, `setLang`, `DATA_EN` (Spielobjekte), `UI_EN` + `T()` (Oberflächensätze), `missingStrings()` |
+| `js/i18n.js` | 1333 | Sprachen: `LANG`, `setLang`, `DATA_EN` (Spielobjekte), `UI_EN` + `T()` (Oberflächensätze), `missingStrings()` |
 | `data/civs.json` | 186 | **Quelle** für die Zivilisationen · `node tools_civs.js` → `js/civs.js` |
 | `js/civs.js` | 137 | ERZEUGT: `CIVS` (die vier), seit v111 `EXP_CIVS` (experimentelle, Felder `exp`/`wo`) und `ALL_CIVS`, `CIV_BY_KEY`, `ORDER` (Zugfolge), `BARB_CIV` – nicht von Hand ändern |
-| `js/data.js` | 635 | `APP_VERSION`, TERRAIN (inkl. Vulkan und `X` „Kein Feld"), TECHS (66, davon 62 Grundspiel) samt `OLD_TECH_COSTS`/`techBase` (alter Techtree, Spielstände von vor v82), `CIV_TECH` (v107: Wikinger → Navigation), feste Karten, `mapRng`, EVENT_ROWS (18), WONDERS (18), Regelkonstanten |
+| `js/data.js` | 642 | `APP_VERSION`, TERRAIN (inkl. Vulkan und `X` „Kein Feld"), TECHS (66, davon 62 Grundspiel) samt `OLD_TECH_COSTS`/`techBase` (alter Techtree, Spielstände von vor v82), `CIV_TECH` (v107: Wikinger → Navigation), feste Karten, `mapRng`, EVENT_ROWS (18), WONDERS (18), Regelkonstanten |
 | `js/hex.js` | 165 | Hexraster (pointy-top, odd-r), `hexDistance`, `hexOpposite`, `reachable` (Heap, seit v77), `pathSteps` |
 | `js/tiles.js` | 356 | Dreiecksplättchen: Würfelgeometrie, `TILE_POOL` (20), `TILE_SHAPES` (2/3/4: `tri8`, `tri9`, `tri14` – seit v111 je Spielerzahl eine, alle mit den Startdreiecken außen), `SHAPE_BY_KEY`, Plan, Legeregeln (`seatFreeCells`), Ertragsvorschau und dominierte Startfelder (`placeYieldTable`, `dominatedCells`), Kartenbau |
-| `js/engine.js` | 2675 | Kernregeln: Einkommen, Kurse, Kampf, Bewegung, Wachstum inkl. Nahrungsgrenze, Handelsrouten, Zivilisationsfähigkeiten, Sieg, Zugablauf, Protokoll · `powerView` (Machtansicht), `canFlank`, `foundSiteError`/`withFoundTable` · `isAuto`/`kindTag` (Bot oder KI) · Sammelaktionen `growAll`/`growAllPlan`/`sacrificeAll` und `freeActions` (v87) |
-| `js/expansion.js` | 534 | Ereignisse, Barbaren (neutrale Fraktion), Weltwunder, Kultursieg, Bot-Wunderbau |
+| `js/engine.js` | 2721 | Kernregeln: Einkommen, Kurse, Kampf, Bewegung, Wachstum inkl. Nahrungsgrenze, Handelsrouten, Zivilisationsfähigkeiten, Sieg, Zugablauf, Protokoll · `powerView` (Machtansicht), `canFlank`, `foundSiteError`/`withFoundTable` · `isAuto`/`kindTag` (Bot oder KI) · Sammelaktionen `growAll`/`growAllPlan`/`sacrificeAll` und `freeActions` (v87) |
+| `js/expansion.js` | 536 | Ereignisse, Barbaren (neutrale Fraktion), Weltwunder, Kultursieg, Bot-Wunderbau |
 | `js/bots.js` | 490 | Bot-Züge, Siedlerbewegung, **neunstufige Armeeprioritäten** (`botPlanArmies` für 1–6, `botMoveArmy` für 7–9), Bot-Forschung |
-| `js/ki.js` | 1966 | **KI nach den Regeln für Menschen** (v77): Lage (`kiContext`), Bewertung (`kiValue`, `kiRisk` mit Ernstfall und Plätzen an der Stadt `kiAttackSlots`, `kiOffense`), Kandidaten und Planer auf Kopien (`kiCandidates`, `kiPlan`), Militärpakete (Angriff, Verteidigung, Flanke), Aufstellen, Startplättchen (`kiPlaceSeat`), Stufen (`KI_PARAMS`) |
-| `js/analyse.js` | 279 | **Analysebrett** (v115): Aufzeichnung (`histZiel`, `HIST_AKTIONEN`, `S.hist`), Nachspielen (`histNachspielen`, `histStand`), Brett (`anOeffnen`, `anGehe`, `anNeu`, `anZugBeenden`, `anLoeschen`) |
+| `js/ki.js` | 1996 | **KI nach den Regeln für Menschen** (v77): Lage (`kiContext`), Bewertung (`kiValue`, `kiRisk` mit Ernstfall und Plätzen an der Stadt `kiAttackSlots`, `kiOffense`), Kandidaten und Planer auf Kopien (`kiCandidates`, `kiPlan`), Militärpakete (Angriff, Verteidigung, Flanke), Aufstellen, Startplättchen (`kiPlaceSeat`), Stufen (`KI_PARAMS`) |
+| `js/analyse.js` | 286 | **Analysebrett** (v115): Aufzeichnung (`histZiel`, `HIST_AKTIONEN`, `S.hist`), Nachspielen (`histNachspielen`, `histStand`), Brett (`anOeffnen`, `anGehe`, `anNeu`, `anZugBeenden`, `anLoeschen`) |
 | `js/anim.js` | 167 | **Züge von KI und Bots nachspielen** (v94, ohne Oberfläche): Aufnahme über `LOG_HOOK` (`animAufnahme`, `animSnap`), seit v95 je Aktion eine Szene (`animSzenen`; Art aus `log(…, art)` oder `animUnterschied`, Inhalt `animDetails`), Sätze (`animText`); abgespielt in `ui.js` (`playAnim`, `animFaktor`, `animDraw`, `animMarks`, `animCaption`) |
 | `js/marathon.js` | 371 | **Marathon** (v83): Kartengenerator (`marathonTerrain`, Rauschen, Kämme, Flüsse), Hauptstädte (`marathonCapitals`, `marathonStartYield`), Draft (`draftView`, `draftNew`, `draftOptions`, `draftPick`, `ALL_ABILITIES`), Wahl der KI (`KI_DRAFT_BASE`, `kiDraftValue`, `kiDraftPick`); **Fähigkeitswahl der Plättchenkarte** (v107: `pickWanted`, `pickNew`, `kiPickAbility`, `pickApply`) |
-| `js/lehrgang.js` | 134 | **Erstes Spiel** (v117, v118): Aufbau einer Partie je Stufe (`lehrCfg(stufe, seed, kiLevel)`, `lehrReiche`), deine Lage und Hauptstadt (`lehrPlatz`, `lehrEinLand`), passende Spieltipps (`lehrTipps`). Die Regeln in `js/data.js` (`LEHR_OHNE`, `LEHR_REGELN`, `lehrRegel`, `wachstumAn`, `militaerAn`, `wirtschaftAn`, `faehigkeitenAn`, `felderVon`) und darüber in `engine.js`/`ki.js` |
-| `js/ui/base.js` | 192 | Oberfläche, seit v102 je Bildschirm eine Datei (Reihenfolge: die `<script>`-Tags in `index.html`, die einzige Liste). Hier: `show`, `toast`, `modal`, Blätter (`sheet`, Ruhezeit), Leiste, Drehung (im Spiel immer), `store`/`load`/`saveGame` |
-| `js/ui/map.js` | 608 | SVG-Karte (`drawMap`), Geländezeichen, Erträge im Gründungsmodus, Machtringe, Flüsse, Kampfbilder, `attachTaps` |
-| `js/ui/game.js` | 433 | Spielbildschirm: `redraw`, Kopfzeile (`hudStand`: Runde, Bevölkerung mit Siegstrich, Vorrat), `pulseCiv`, Gründungsmodus, `tapHex`, Kosten am Knopf (`costText`/`paidText`), Feld- und Stadtblatt, Straßen, Ertragsübersicht |
-| `js/ui/sheets.js` | 322 | Technologiebogen, Macht, Fähigkeiten (Punkte der Freien Forschung), Würfelzeilen, Protokoll |
-| `js/ui/turns.js` | 407 | Zugende, KI- und Bot-Züge, Kampf- und Zug-Nachspiel (Szenen, Satz, laufender Vorrat), Bot-Blatt |
-| `js/ui/forschung.js` | 711 | **Forschung sichtbar** (v116): Popup (`forschZeigen`, `forschSchliessen`; für Menschen `mitForschung`, im Nachspiel `forschSzene`), Ertragstechnologien (`forschBalken`, `forschFeld`), Bühne der übrigen (`FORSCH_ANIM`, Werkzeug `fx…`) |
-| `js/ui/lehrgang.js` | 493 | **Erstes Spiel** (v117, v118): Seite hinter „Erstes Spiel“ (`lehrSeite`, Haken `lehrGewonnen`), Start (`startLehr(stufe, kiLevel)`), Popup (`lehrPopup`, `lehrZeigen`, `lehrOk`; `LEHR_RUHE_MS`), Auslöser (`lehrPruefen`, `lehrMuenzenGesehen`, `lehrDarf`, `lehrKaempfe`, `lehrLegen`), Erklärungen der Technologien (`LEHR_TECH`, Bild über `forschBuehne`), Popups der Stufen (`LEHR_ANFANG`, `lehrGruenden1` …), Bilder (`lehrBildStadtkampf`, `lehrBildFlanke`, `lehrBildStrasse`) |
-| `js/ui/end.js` | 212 | Nochmal spielen (Rezept, Stufen), Spielende (Ergebnis als Titel, Tipp, Stufe im Knopf; im Ersten Spiel dazu „Weiter“, v118), Konfetti |
-| `js/ui/world.js` | 232 | Ereignis der Runde, Welt, Wunder, Nahrung, freie Wahl, `humanTurnStart` |
+| `js/lehrgang.js` | 138 | **Erstes Spiel** (v117, v118): Aufbau einer Partie je Stufe (`lehrCfg(stufe, seed, kiLevel)`, `lehrReiche`), deine Lage und Hauptstadt (`lehrPlatz`, `lehrEinLand`), passende Spieltipps (`lehrTipps`). Die Regeln in `js/data.js` (`LEHR_OHNE`, `LEHR_REGELN`, `lehrRegel`, `wachstumAn`, `militaerAn`, `wirtschaftAn`, `faehigkeitenAn`, `felderVon`) und darüber in `engine.js`/`ki.js` |
+| `js/ui/base.js` | 205 | Oberfläche, seit v102 je Bildschirm eine Datei (Reihenfolge: die `<script>`-Tags in `index.html`, die einzige Liste). Hier: `show`, `toast`, `modal`, Blätter (`sheet`, Ruhezeit), Leiste, Drehung (im Spiel immer), `store`/`load`/`saveGame` |
+| `js/ui/map.js` | 638 | SVG-Karte (`drawMap`), Geländezeichen, Erträge im Gründungsmodus, Machtringe, Flüsse, Kampfbilder, `attachTaps` |
+| `js/ui/game.js` | 427 | Spielbildschirm: `redraw`, Kopfzeile (`hudStand`: Runde, Bevölkerung mit Siegstrich, Vorrat), `pulseCiv`, Gründungsmodus, `tapHex`, Kosten am Knopf (`costText`/`paidText`), Feld- und Stadtblatt, Straßen, Ertragsübersicht |
+| `js/ui/sheets.js` | 418 | Technologiebogen (seit v120 Karten: `techKarte`, `techBoardHTML`, `bogenFenster`, Aufdecken `bogenAufdecken`), Macht, Fähigkeiten (Punkte der Freien Forschung), Würfelzeilen, Protokoll |
+| `js/ui/turns.js` | 428 | Zugende, KI- und Bot-Züge, Kampf- und Zug-Nachspiel (Szenen, Satz, laufender Vorrat), Atomblitz auf der Karte (`atomZeigen`, v120), Bot-Blatt |
+| `js/ui/forschung.js` | 717 | **Forschung sichtbar** (v116): Popup (`forschZeigen`, `forschSchliessen`; für Menschen `mitForschung`, im Nachspiel `forschSzene`), Ertragstechnologien (`forschBalken`, `forschFeld`), Bühne der übrigen (`FORSCH_ANIM`, Werkzeug `fx…`) |
+| `js/ui/lehrgang.js` | 547 | **Erstes Spiel** (v117, v118): Seite hinter „Erstes Spiel“ (`lehrSeite`, Haken `lehrGewonnen`, seit v120 Kapitel `lehrTitel`, freigeschaltet `lehrFrei`), Start (`startLehr(stufe, kiLevel)`), Popup (`lehrPopup`, `lehrZeigen`, `lehrOk`; `LEHR_RUHE_MS`), Auslöser (`lehrPruefen`, `lehrMuenzenGesehen`, `lehrDarf`, `lehrKaempfe`, `lehrLegen`), Erklärungen der Technologien (`LEHR_TECH`, Erträge `lehrErtrag`, alle über `lehrTechText` – seit v120 auch für die Vorschau; Bild über `forschBuehne`), Popups der Stufen (`LEHR_ANFANG`, `lehrGruenden1` …), Bilder (`lehrBildStadtkampf`, `lehrBildFlanke`, `lehrBildStrasse`) |
+| `js/ui/vorschau.js` | 145 | **Vorschau einer Technologie** (v120): Zeigen mit der Maus, Halten mit dem Finger auf allem, was `data-tk` trägt (`vsInit`); Stand ohne und mit ihr (`vsStaende`), Bild und Text (`vsZeigen`), Lage neben der Karte, auch gedreht und vergrößert (`vsOrt`) |
+| `js/ui/end.js` | 214 | Nochmal spielen (Rezept, Stufen), Spielende (Ergebnis als Titel, Tipp, Stufe im Knopf; im Ersten Spiel dazu „Weiter“, v118), Konfetti |
+| `js/ui/world.js` | 251 | Ereignis der Runde, Welt, Wunder, Nahrung (`foodSheet`, seit v120 der Zwang `futterZwang`/`futterZuerst`), freie Wahl, `humanTurnStart` |
 | `js/ui/setup.js` | 369 | die eine Vorliebe (`prefs.anim`, `setAnim`); Aufbau: Spielart, Plätze (eine Zeile, Fähigkeitswahl mit Wirkung), Karte, Startspieler, Rezept, Doppelte |
-| `js/ui/place.js` | 244 | Legephase der Plättchenkarte: würfeln, wählen lassen (`startPick`) oder legen (`placeBegin`), Forschung mit allen Reichen, Welt |
-| `js/ui/draft.js` | 156 | Fähigkeiten wählen: Draft des Marathons, seit v107 die Fähigkeitswahl der Plättchenkarte (`startPick`, `pickAdvance`, `drawPick`) auf demselben Bildschirm |
+| `js/ui/place.js` | 243 | Legephase der Plättchenkarte: würfeln, wählen lassen (`startPick`) oder legen (`placeBegin`), Forschung mit allen Reichen, Welt |
+| `js/ui/draft.js` | 155 | Fähigkeiten wählen: Draft des Marathons, seit v107 die Fähigkeitswahl der Plättchenkarte (`startPick`, `pickAdvance`, `drawPick`) auf demselben Bildschirm |
 | `js/ui/editor.js` | 36 | Karteneditor |
 | `js/ui/analyse.js` | 158 | Analysebrett (v115): `anStarten`, Liste (`anPanel`, `anLinie`), Knöpfe, Tasten, `anZugEndeUI`, `anBeenden` |
-| `js/ui/boot.js` | 341 | Sprache, `boot`, Menü (`menuButtons`; entfallene Modi: `alterModus`, `alteModiAufraeumen`, v118), Verdrahtung, Spielmenü ☰, Regeln (`rulesModal`, `spielartenHtml`), Laden/Speichern |
-| `test.js` | 8692 | **2121 Assertions**, `node test.js` |
-| `smoke.js` | 5362 | **186 Schritte** durch die echte UI via jsdom, `node smoke.js` |
+| `js/ui/boot.js` | 350 | Sprache, `boot`, Menü (`menuButtons`; entfallene Modi: `alterModus`, `alteModiAufraeumen`, v118), Verdrahtung, Spielmenü ☰, Regeln (`rulesModal`, `spielartenHtml`), Laden/Speichern |
+| `test.js` | 8891 | **2148 Assertions**, `node test.js` |
+| `smoke.js` | 5751 | **196 Schritte** durch die echte UI via jsdom, `node smoke.js` |
 | `build_single.py` / `check_single.js` | 28 / 86 | Einzeldatei bauen und in jsdom prüfen (inkl. Plättchenkarte) |
 | `tools_version.js` | 74 | Version erhöhen + `BUILD_HASH` schreiben – **vor jedem Ausrollen** |
 | `tools_docs.js` | 77 | Zahlen in dieser Übergabe nachziehen (Zeilen, Assertions, Schritte) |
@@ -337,6 +349,28 @@ Regeln gegengeprüft werden müssen: den Autor bitten, sie erneut hochzuladen �
 Gedächtnis rekonstruieren.
 
 ## Was das Spiel heute kann
+
+- **v120 auf einen Blick.** Neun Anweisungen des Autors (28.12.), vier Rückfragen vorab (Kapitel 2 bleibt bei
+  4/5; abgeschlossen heißt gewonnen; der Erklärungstext nur beim Zeigen und Halten; die Zahlen des Gewinns im
+  Feldblatt bleiben). Wie immer: keine Hilfstexte.
+  · **Atomschlag:** Blitz über Feld und Umland, die Armeen darin vergehen – ein Überzug auf der Karte, der
+    Spielstand ist da schon weiter (`atomZeigen`).
+  · **Erst versorgen:** `mustFeed(S, pi)` – Defizit, Gentechnik oder Massenmedien, noch etwas zu decken, noch
+    etwas da. Jede Aktion fragt `feedFirst` zuerst, das Zugende über `blockingIssues`. Oberfläche:
+    `foodSheet` ohne ✕ (`sheet(…, { zwang })`), `lockBar` sperrt die Leiste, `tapHex` führt zurück,
+    `futterZuerst` nach Aktionen, die die Technologie erst bringen. Die KI deckt zuerst und rechnet die Kosten
+    in `kiValue` mit. `beginTurn` setzt `p.popSpent` zurück (der gemeldete Fehler). Aufzeichnungen von vor
+    v120 spielt das Brett mit `S.altFutter` nach.
+  · **Erstes Spiel:** Kapitel 1–4, anfangs nur das erste, jedes weitere nach dem Sieg im vorigen; in 1 bis 3
+    nur der eigene Siegweg (`LEHR_REGELN[…].forschung`, `forschungssiegAn` neben `wirtschaftAn`/`militaerAn`).
+  · **Vorschau:** Zeigen (Maus) oder Halten (Finger) auf einer Technologie zeigt Name, Animation in Schleife und
+    Erklärung – gerechnet für das eigene Reich. Texte für alle 66 und die Singularität.
+  · **Gründungsmodus und Feldblatt:** Zeichen und Umriss in `js/ui/map.js`; `openTile` ist für ein freies
+    Feld das eine Blatt in beiden Modi.
+  · **Technologiebogen:** Karten in einem Raster je Partie, Zeile = Grundkosten, `1fr` je Zeile, also alle
+    gleich hoch. Zustände `owned`, `avail afford`, `avail costly`, `locked`, `locked aus`. Ein neues Zeitalter
+    deckt `bogenAufdecken` auf, nach dem Popup (`forschDanach`). **Seit v121 (Anweisung des Autors) liegt der Bogen
+    wieder auf Papier** wie bis v119, nicht mehr auf Grün; abgesetzt sind die Karten, sandfarben (`--karte`).
 
 - **v119 auf einen Blick.** Anweisung des Autors (18.12.), ohne Rückfrage: **Bergbau** statt Bewässerung –
   Gebirge bringt 2 Münzen statt 1 Nahrung (Grundertrag 1/0/1, mit Bergbau 1/0/2; Text nach der Regel
@@ -1563,10 +1597,10 @@ Grundermittlung für die Meldung läuft nur, wenn schon feststeht, dass es keine
 
 ## Verifikationsmethoden (etabliert, unbedingt beibehalten)
 
-1. **`node test.js`** muss grün sein — 2121 Assertions, darunter die Rechnungen aus dem
+1. **`node test.js`** muss grün sein — 2148 Assertions, darunter die Rechnungen aus dem
    Regelheft-Beispiel, ein Test je geänderter Regel, 40 Bot-Partien, 40 mit Erweiterungen,
    20 Mensch-Partien, 20 Duelle, der komplette Tutorial-Durchlauf (zweimal, auf Gleichheit).
-2. **`node smoke.js`** fährt die echte UI durch jsdom (186 Schritte), inklusive
+2. **`node smoke.js`** fährt die echte UI durch jsdom (196 Schritte), inklusive
    Tutorial-Audit: in jedem der 29 Schritte wird geprüft, dass **nur** das Vorgesehene
    anklickbar ist — und dass überhaupt etwas anklickbar ist (beide Richtungen!).
 3. **`python3 build_single.py && node check_single.js`** — Einzeldatei bauen und prüfen.
@@ -1618,7 +1652,8 @@ Grundermittlung für die Meldung läuft nur, wenn schon feststeht, dass es keine
   `TURN_SCREENS`, nachgeführt aus `show()` über `applyTurn()`); Menü, Aufbau und Editor
   bleiben in der Lage, in der das Gerät gehalten wird.
 - **`syncLayout()` statt Media Queries** für alles Layoutkritische: gedreht messen Media
-  Queries den falschen Viewport. Klassen auf `<html>`: `w-wide`, `w-side`, `w-narrow`.
+  Queries den falschen Viewport. Klassen auf `<html>`: `w-wide`, `w-side`, `w-narrow`, seit v120
+  `w-full` (ab 1000 px: Ertragsübersicht neben den Technologiekarten statt darüber).
 - **Das Aktionsblatt endet über der Leiste** (`--bar-h` aus `setBarHeight()`), sperrt sie
   also nicht mehr. `body.blocked` gilt nur noch fürs Bot-Fenster.
 - **Tutorial:** erledigte Aufgaben schalten selbst weiter (`tutMaybeAdvance`,
@@ -1630,11 +1665,12 @@ Grundermittlung für die Meldung läuft nur, wenn schon feststeht, dass es keine
   Mischungsregel von selbst.
 - **Nahrung:** Die Bevölkerungskosten (`popFood`) lassen sich mit Gentechnik/Massenmedien
   aus Wissenschaft oder Münzen bestreiten (`coverPop`/`uncoverPop`), höchstens bis zur
-  Höhe der echten Kosten. Das Fenster (`foodSheet`) geht zu Zugbeginn auf.
+  Höhe der echten Kosten. Das Fenster (`foodSheet`) geht zu Zugbeginn auf. Fehlt Nahrung, muss sie seit
+  v120 gedeckt sein, bevor irgendetwas anderes geht (`mustFeed`).
   `ensureFoodState` zieht die Felder in alten Spielständen nach.
-- **Feldblatt:** Feldertrag klein in der Unterzeile; **Ertrag beim Siedeln**
-  (`settleGain` in `engine.js`) als Kästchen — aber nur, wo auch gegründet werden kann.
-- **Technologiebogen:** verfügbare Kacheln sind grafisch geteilt in bezahlbar (`afford`,
+- **Feldblatt:** seit v120 dasselbe mit und ohne Gründungsmodus: Gelände und Lage, was eine Stadt hier
+  brächte (`settleGain` in `engine.js`) oder warum sie nicht geht, „Stadt gründen“ mit dem Preis.
+- **Technologiebogen:** seit v120 Karten, gleiche Kosten auf gleicher Höhe, sandfarben auf Papier (v121). Verfügbare sind grafisch geteilt in bezahlbar (`afford`,
   durchgezogen) und zu teuer (`costly`, gestrichelt). Maßstab ist `available(…, 'sci')`,
   Münzen zählen also über den Umrechnungskurs mit. **`costly` darf keine Deckkraft unter 1
   bekommen** – sonst verblasst der rote Rand und die Kachel sieht aus wie eine nicht
@@ -1645,6 +1681,32 @@ Begründung und Messung festgehalten, chronologisch nach Versionen.
 
 ## Bekannte Fragilitäten
 
+- **Jede Aktion fragt zuerst `feedFirst`** (v120). Eine neue Aktion (in `HIST_AKTIONEN`) braucht als erste Zeile
+  `const hunger = feedFirst(S, pi); if (hunger) return hunger;`, sonst geht sie am Nahrungszwang vorbei –
+  `test.js` meldet jede, die dort keinen Aufruf hat. Bringt eine Aktion Gentechnik oder Massenmedien erst, ruft die
+  Oberfläche danach `futterZuerst()`, die KI `kiFeedDeficit`.
+- **`S.altFutter` nur beim Nachspielen** (v120). Das Kennzeichen schaltet die alte Nahrungsregel für
+  Aufzeichnungen von vor v120 ein (`histAlt` liest `hist.app`); in einer laufenden Partie darf es nie stehen.
+  Wer wieder eine Regel ändert, an der alte Aufzeichnungen scheitern, macht es genauso.
+- **Jede Technologie braucht einen Text für die Vorschau** (v120): eine Ertragstechnologie bekommt ihn aus
+  `YIELD_TECHS` (`lehrErtrag`), jede andere aus `LEHR_TECH` – fehlt er, bricht `lehrTechText` ab. `smoke.js`
+  zeigt jede in beiden Sprachen. Die Sätze stehen vor und nach dem Forschen, also ohne „jetzt“; `A` und `B` sind
+  der Stand ohne und mit ihr, `lehrStatt` fängt ab, dass sich nichts ändert.
+- **Die Vorschau hängt an `data-tk`** (v120), nicht an Klassen: Wo eine Technologie neu auftaucht, bekommt das
+  Element das Attribut. Ein gesperrter Knopf meldet kein Zeigen – im Bogen trägt es deshalb der Rahmen `.tk`, und
+  `.tk .tech[disabled]` hat `pointer-events:none`. Ein Fenster, das sich an `modal`/`sheet` vorbei öffnet, muss
+  `vsWeg()` selbst rufen.
+- **Der Grund des Technologiebogens bleibt Papier** (v121, Anweisung des Autors; das Grün von v120 wollte er nicht).
+  Wer die Karten anders absetzen will, ändert `--karte` in `css/style.css`, nie den Grund – `smoke.js` prüft beides
+  und den Abstand dazwischen.
+- **Die Zeilen des Bogens kommen aus `t.c`** (v120): fünf Preise je Zeitalter (`techStufe`). Eine Technologie
+  mit einem anderen Preis, oder zwei desselben Felds zum selben, landeten in keiner bzw. derselben Zelle –
+  `smoke.js` prüft beides. Marathon und alter Techtree verschieben nur, was auf der Karte steht.
+- **Das Aufdecken wartet** (v120): `forschDanach` läuft erst, wenn weder ein Forschungs-Popup noch eine Erklärung
+  offen ist; `forschFrei` rufen `forschSchliessen` und `lehrOk`. Ein drittes Popup dieser Art muss es auch tun. Bis
+  dahin zeigen die neuen Karten bewusst den Stand davor und sind gesperrt (`.tk.zu`) – auch im Preis: „8🔬 2🪙“
+  steht nur auf einer erforschbaren und verriete sie. Was eine Karte sonst noch nach Verfügbarkeit zeigt, gehört in
+  `bogenAufdecken` ebenso zurückgehalten.
 - **Aktionen nur über `HIST_AKTIONEN`** (v115). Das Analysebrett spielt die Partie aus ihren Aktionen
   nach; was den Spielstand anders ändert, fehlt dort. Eine neue Aktion der Oberfläche oder der KI muss
   eine umwickelte Funktion sein (oder in die Liste); wer in einem Test oder Werkzeug `S` direkt ändert,
@@ -1697,7 +1759,8 @@ Begründung und Messung festgehalten, chronologisch nach Versionen.
   fragt jedes Schließen mit der Partie, die gerade in `S` steht: `startLehr` schließt deshalb erst Fenster
   und Blatt und setzt danach zurück (`uiZuruecksetzen` → `lehrAus`) – andersherum stand in v118 zuerst
   ein Popup der alten Partie über der neuen (`smoke.js` prüft es).
-- **`LEHR_TECH` braucht jede Technologie, die eine Stufe neu bringt** (v117): die elf aus `LEHR_OHNE`, die 15
+- **`LEHR_TECH` braucht jede Technologie, die eine Stufe neu bringt** (v117; seit v120 jede ohne Ertrag, siehe
+  oben): die elf aus `LEHR_OHNE`, die 15
   des Militärfelds, die 16 des Spezialfelds (ohne Weltwunder). Fehlt eine, kommt bei ihr nur „Forschung
   sichtbar“ (bei „Keine“ nichts); `smoke.js` prüft alle drei Listen – Gewehre und Panzer fehlten in v117
   zuerst. Die Sätze rechnen mit den Regeln (`powerPrice`, `powerDecay`, `victoryOption` … vor und nach der
@@ -2174,6 +2237,14 @@ gegen die Fassung davor — identisch).
 
 ## Vollständige Bug-Historie (alle behoben — nicht versehentlich rückgängig machen)
 
+Aus der Sitzung v120:
+- **Umwandlung vom vorigen Zug „zurückgenommen“ – Münzen geschenkt** (gemeldet vom Autor): `beginTurn` setzte
+  `popCovered`, `popCoveredBy` und `popDefPart` zurück, `popSpent` (die eingesetzten Einheiten, seit v64) nicht.
+  `uncoverPop` gab deshalb im nächsten Zug Münzen bzw. Wissenschaft her, ohne Nahrung zurückzunehmen –
+  nachgestellt 42 → 52 Münzen.
+- **Mit Nahrungsdefizit und Massenmedien ging alles andere trotzdem** (gemeldet vom Autor; bis v119 der offene
+  Punkt 1): das Blatt ging zu Zugbeginn auf, ließ sich aber schließen, und ein ungedecktes Defizit kostete nichts.
+
 Aus der Sitzung v114:
 - **Eine schon erforschte Technologie ließ sich noch einmal bezahlen.** `doResearch` prüfte es nicht;
   die Oberfläche bietet nur Erforschbares an, aber die KI bündelt die Aktionen eines Planungsschritts
@@ -2479,15 +2550,9 @@ Aus der Sitzung vom 21.–22.8. (Versionen v30–v49), grob nach Themen:
    gegenprüfen. (v87: Bis dahin lag dort jedes Blatt außerhalb des Bildschirms, siehe
    Bug-Historie – die Prüfung in Chromium hatte das nicht erfasst.)
 
-1. **Ein ungedecktes Nahrungsdefizit kostet nichts.** Seit dem Umbau auf `coverPop` ist
-   das weniger schlimm: Decken macht Nahrung frei, statt nur ein folgenloses Defizit zu
-   tilgen. Ein Rest bleibt aber — wer gar nichts deckt, verliert nichts außer der Nahrung.
-   Gemessen (vor dem Umbau): zwei identische Spielstände, einer füttert 3 Wissenschaft, der
-   andere nicht; nach der Runde unterscheiden sie sich **nur** in diesen 3 Wissenschaft,
-   Bevölkerung und Nahrung sind gleich. Alternativen, je etwa eine Zeile:
-   - „ungedecktes Defizit kostet Bevölkerung",
-   - „Wachstum nur so weit, wie diese Runde gedeckt werden kann".
-   **Entscheidung des Autors steht aus.**
+1. **Ein ungedecktes Nahrungsdefizit – entschieden (v120):** Wer Gentechnik oder Massenmedien hat, muss es
+   decken, bevor er etwas anderes tut (Anweisung des Autors). Offen bleibt nur, was dann noch fehlt, wenn
+   Münzen und Wissenschaft nicht reichen – das kostet weiter nichts, ebenso ein Defizit ohne diese Technologien.
 
 2. **Wikinger „Beutezüge"** funktioniert, zahlt aber selten: der Ertrag ist Angriffswert minus
    Verteidigungswert, und ein Mensch überbietet Bots (Machtwert = Gesamtbevölkerung) selten.
@@ -3153,6 +3218,22 @@ Aus der Sitzung vom 21.–22.8. (Versionen v30–v49), grob nach Themen:
    alte Spielstände ziehen um (statt den alten Schlüssel für die neue Wirkung zu behalten); Text „Gebirge
    bringt 2 Münzen“ nach der Regel von v103; Feld, Zeitalter und Kosten unverändert; dass Taiga Gebirge
    jetzt immer auf 1 Nahrung hebt (Russland mit Bergbau 1/1/2), bleibt so – nicht ausgeglichen.
+
+90. **v120 – vorab gefragt und vom Autor entschieden:** Kapitel 2 bleibt bei mehr als 4/5 (obwohl nachgestellte
+   Partien ohne den Forschungssieg zur Hälfte bis Runde 40 nicht enden); abgeschlossen heißt gewonnen, nach einer
+   Niederlage ist „Weiter“ ausgegraut; der Erklärungstext steht nur in der Vorschau, das Popup nach dem Forschen
+   bleibt; die Zahlen des Gewinns bleiben im Feldblatt, nur die Beschriftung ist fort.
+91. **v120 – ohne Rückfrage ausgelegt:** (a) erst versorgen gilt auch für die KI, auch wenn die Technologie mitten
+   im Zug kommt, und nur, so weit Münzen und Wissenschaft reichen; (b) neben dem Gelände steht klein die Lage des
+   Felds, und wo keine Stadt hin darf, der Grund; (c) Stadt- und Armeeblatt öffnen auch im Gründungsmodus; (d) wer
+   ein Kapitel vor v120 gewonnen hat, behält es; (e) „noch zu“ (blass) und „nicht dabei“ (gestrichelter Platz,
+   durchgestrichen) sehen verschieden aus; (f) die Vorschau gibt es für jede Technologie und überall, 25 Texte sind
+   neu; (g) dieselben Ertragszeichen auch in den Animationen; (h) Weltwunder und die Wahl einer kostenlosen
+   Technologie als dieselben Karten; (i) der Bogen öffnet, wo man ihn verlassen hat. ANNAHMEN.md, Abschnitt v120.
+92. **Nicht geprüft (v120):** Zeigen und Halten in Safari auf einem echten iPad (nur Chromium mit Berührung):
+   ob das Halten dort ein Systemmenü oder eine Auswahl auslöst, sagt erst das Gerät. Stellschrauben:
+   `VS_HALTEN_MS`, `[data-tk]` in `css/style.css`. Ebenfalls offen: wie lange ein Mensch für Kapitel 2 braucht –
+   falls zu lang, `VICTORY_THRESHOLDS.duell` bzw. eine eigene Schwelle in `LEHR_REGELN`.
 
 ## Arbeitsweise, die der Autor schätzt
 

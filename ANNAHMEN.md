@@ -318,12 +318,11 @@ Grenze ist das **Einkommen** (Geländenahrung − Bevölkerung), nicht der Vorra
   **Bei Hungersnot bleibt der Einkommensposten aus** („keine Nahrung produziert") – sonst
   käme mitten in der Hungersnot Nahrung aus dem Labor. Das Füttern bleibt möglich, es
   verschiebt ja nur, was ohnehin da ist.
-- Offene Frage, bewusst so umgesetzt: wer eine der beiden Techs hat, darf beliebig weit über
-  die Grenze wachsen, und ein **nicht gefüttertes** Defizit kostet nichts (Nahrung steht dann
-  bei 0). Die Techs heben die Mechanik damit eher auf, als sie in einen Handel zu verwandeln.
-  Sollte die Grenze wirklich beißen, wäre die Regel „Wachstum nur so weit, wie der Spieler
-  diese Runde auch füttern kann" oder „ungedecktes Defizit kostet Bevölkerung" – beides ist
-  eine Zeile in `growthBlocked()` bzw. `beginTurn()`.
+- Wer eine der beiden Techs hat, darf beliebig weit über die Grenze wachsen. **Seit v120 (Anweisung
+  des Autors) muss er ein Nahrungsdefizit decken, bevor er irgendetwas anderes tut** (`mustFeed`,
+  `feedFirst`; Abschnitt v120) – bis v119 kostete ein nicht gefüttertes Defizit nichts (offene Frage bis
+  dahin). Reichen Münzen und Wissenschaft nicht, bleibt der Rest offen und kostet weiter nichts: die
+  Nahrung steht bei 0, die Bevölkerung bleibt.
 
 ## 10c. Plättchenmodus: erst würfeln, dann legen (v66)
 
@@ -8033,3 +8032,155 @@ anders (die neue Wirkung, dazu der KI-Zufall, s. o.) und mit ihnen die Ansichten
 Ansichten ohne Partie gleich bis auf die Technologie selbst (Schlüssel, Name, Text – in den Regeln und im
 Bogen der Stufen 1 und 3) und die Versionsnummer im Menü. Im Browser (Chromium): Bogen und Forschungs-Popup deutsch und englisch, das
 Gebirgsfeld mit 1 🔬 und 2 🪙, „+1🪙".
+
+## Atomblitz auf der Karte · erst versorgen · Kapitel · Vorschau · Gründen · Karten (v120)
+
+Anweisung des Autors (28.12.), wörtlich:
+
+> Make some changes to the game, please:
+> - the animation from the “atombombe” tech should also happen on the map, when triggering the effect.
+> - there are two bugs around food conversion. 1. If a player has negative food and a conversion tech, the game first should force him to convert enough food before any other actions. 2. If i converted 10 coins into food the previous turn, i could “undo” it the next turn, getting 10 free coins.
+> - the 4 tutorial steps should be called “chapter 1: …” etc and only chapter one should be initially available, the others grayed out and available once the previous chapter has been completed.
+> - for tutorials chapter 1-3, only the corresponding victory type should be available, not the others.
+> - make it more clear in chapter 2 that economic victory is checked at round end, not turn end (e.g. when all players had an equal amount of turns). Do this in a non-verbose way, straight to the point.
+> - for the tech animations, always show the “description text” from the tutorial and the animation when hovering a tech (on pc) or holding it (on ipad).
+> - for the “found city” mode, please make some changes. The cost of settling icon on the hex should not have a round outline, but instead the outline of a stylized city (think: catan). The research yield of a hex should not have a blue circle but instead a blue “bulb”. The food shouldn’t have a green circle but a green “bundle of wheat”. The toast (after tapping a tile) should not have the hexes yield, and remove the “yield when settled” text as well. The header of the teast should not have “found city” and the button should only read “found city” and the cost, not the subtext.
+> - when not in “found city” mode, tapping a hex should still show exactly the same toast, not the other one. (It should of course add options like colonialism/nuclear strike, when available).
+> - make the technologies in the research screen more like actual “cards” with a border, and a background more distinct from the actual background. Make sure all cards are the same size. Space them correctly (e.g. put techs of the same cost on the same level, leaving gaps open). When unlocking a new era, do a little animation for the new techs that shows them becoming (un-)available from their previous greyed out state.
+
+Vorab gefragt und entschieden (vier Fragen):
+
+| Frage | Antwort |
+|---|---|
+| Kapitel 2: Ohne den Forschungssieg endet etwa die Hälfte der nachgestellten Partien bis Runde 40 nicht. Schwelle senken? | bei **4/5** bleiben |
+| Wann ist ein Kapitel abgeschlossen? | wenn es **gewonnen** ist (wie der Haken) |
+| Soll der Erklärungstext auch in das Popup nach dem Forschen? | nein, **nur beim Zeigen und Halten** |
+| „Ertrag beim Siedeln" fort – die Zahlen auch? | die **Zahlen bleiben**, nur ohne die Beschriftung |
+
+### Wie ausgelegt
+
+* **Atomschlag:** Blitz über dem Feld und seinem Umland, die zerstörten Armeen vergehen darin – dasselbe Bild wie
+  beim Erforschen (`atomZeigen`, `js/ui/turns.js`), im Takt von „Animationen“, etwas länger hell. Das Blatt
+  schließt sich dafür. Die Meldung „Atomschlag ausgeführt“ kommt nur noch, wo nichts zu sehen ist (Animationen
+  „Keine“, reduzierte Bewegung). KI und Bots werfen keine – dort gibt es nichts zu zeigen.
+* **Erst versorgen (Fehler 1):** „enough“ heißt bis das Defizit weg ist, nicht alles, was die Bevölkerung isst.
+  Reichen Münzen und Wissenschaft nicht, so viel wie da ist; danach geht es weiter. „Any other actions“ sind alle
+  Aktionen samt Zugende – jede fragt `feedFirst` zuerst, frei sind nur Decken und Zurücknehmen. Das Blatt geht
+  wie bisher zu Zugbeginn auf, jetzt ohne ✕, die Leiste ist gesperrt, ein Tipp auf die Karte führt zurück; ein
+  Knopf deckt genau das Fehlende. Kommt Gentechnik oder Massenmedien mitten im Zug und es gibt ein Defizit, gilt
+  es vor der nächsten Aktion. **Für die KI ebenso** (Regeln für Menschen: `kiFeedDeficit`, und `kiValue` rechnet
+  die Kosten mit); Bots zahlen nichts und haben die Regel nicht. Ein Satz im Regelbogen.
+* **Das Geschenk (Fehler 2):** Ursache: `beginTurn` setzte die gedeckten Kosten zurück, nicht aber die dafür
+  eingesetzten Einheiten (`p.popSpent`) – „zurücknehmen“ gab im nächsten Zug Münzen, die niemand eingesetzt
+  hatte. Betraf auch die Wissenschaft (Gentechnik). Nachgestellt in v119: 42 → 52 Münzen; jetzt „Nichts
+  zurückzunehmen.“ Auch ein Spielstand von v119 gibt nichts mehr her (`ensureFoodState`).
+* **Analysebrett:** Eine Aufzeichnung von vor v120 kann beides enthalten; sie wird mit den damaligen Regeln
+  nachgespielt (`histAlt` → `S.altFutter`), sonst fehlten dem Brett diese Aktionen.
+* **Kapitel:** „Kapitel 1: Forschung und Expansion“ usw., überall, wo sie stehen (Seite, Spielende, dort
+  „Weiter · Kapitel 2: …“); im Code heißen sie weiter Stufen. Wer ein Kapitel schon gewonnen hat – bis v119
+  waren alle frei wählbar –, behält es samt dem danach. Nach einer Niederlage steht „Weiter“ ausgegraut da,
+  solange das nächste nicht frei ist. Merkt sich das Gerät nichts (privater Modus), gilt es, bis die App zu ist.
+* **Ein Siegweg je Kapitel:** 1 Forschung, 2 Wirtschaft, 3 Militär (`LEHR_REGELN`: `forschung`,
+  `forschungssiegAn`). In 2 und 3 gibt es die Singularität nicht – weder im Bogen noch geschenkt; die
+  Wissenschaftliche Methode nennt dort vier statt fünf Rabatte. Der Strich der Siegschwelle in der Kopfzeile steht
+  nur in Kapitel 2, der Regelbogen nennt je Kapitel nur seinen Weg, die Spieltipps nennen keinen anderen, die KI
+  plant keinen anderen. Kapitel 4 bleibt die normale Partie.
+* **Kapitel 2, Rundenende:** ein Satz statt des alten: „Neu ist der Wirtschaftssieg: mehr als 4/5 der
+  Weltbevölkerung, **wenn die Runde endet** – also nach dem Zug deines Gegners, nicht nach deinem.“ (Du ziehst
+  immer zuerst, also stimmt das.) Im Regelbogen des Kapitels ebenso.
+* **Vorschau (`js/ui/vorschau.js`):** für jede Technologie in jeder Partie, nicht nur im Ersten Spiel und nicht
+  nur für erforschbare; überall, wo eine Technologie steht (Bogen, Legephase, Fähigkeitswahl, kostenlose
+  Technologie, „Fähigkeiten“). Name, Animation in Schleife, Text. Gerechnet für das eigene Reich: der Schritt von
+  „ohne sie“ zu „mit ihr“ – bei einer erforschten also, was sie bringt –, ohne das Ereignis der Runde. In
+  Legephase und Fähigkeitswahl ohne Summen, dort gibt es das Reich noch nicht. Maus: nach 0,18 s, weg beim
+  Verlassen, Klicken, Rollen; Finger: ab 0,38 s, solange er liegt, das Loslassen drückt nichts.
+  Die Texte sind die des Ersten Spiels, ohne „jetzt“ (sie stehen nun auch vor dem Forschen); **neu geschrieben
+  für 25 Technologien**, die dort keinen hatten: die 20 mit Erträgen (gerechnet: „Jeder Wald um deine Städte
+  bringt 2 statt 1 Wissenschaft.“), Wallfahrt, Baukräne, Militärlogistik, Raumfahrt und die Singularität. Bringt
+  eine nichts, weil schon etwas Besseres da ist: „Du hast schon etwas mindestens ebenso Gutes.“
+* **Gründungsmodus:** Umriss einer kleinen Stadt (Turm mit Giebel, flache Halle) um den Preis, Glühbirne,
+  Weizenbündel, Münze (die Münze bleibt rund). Dieselben Zeichen in den Animationen der Technologien.
+* **Blatt eines freien Felds**, in beiden Modi dasselbe: Titel ist das Gelände, daneben klein die Lage (`3/4` –
+  das Protokoll nennt Felder so), darunter der Gewinn als Zahlen, dann „Stadt gründen“ mit dem Preis (rot, wenn er
+  nicht reicht). Wo keine Stadt hin darf, steht statt des Gewinns der Grund – ohne ihn wäre der gesperrte Knopf
+  ein Rätsel. Darunter Beanspruchen, Atomschlag, Straße. Ein Feld mit Stadt oder Armee zeigt auch im
+  Gründungsmodus deren Blatt.
+* **Karten:** ein Raster für alle Zeitalter; die Zeile kommt aus den Grundkosten (fünf Preise je Zeitalter),
+  Rabatte verschieben nichts. Eine Zeile, zu der kein Feld etwas hat, entfällt (Kapitel 1). Der Grund war
+  salbeigrün, die Karten hell – nur in v120, siehe den nächsten Abschnitt. Zwei Arten „nicht verfügbar“: Zeitalter noch zu (blass) und ausgewürfelt, nicht dabei (nur noch der
+  gestrichelte Platz, Name durchgestrichen) – ohne den Unterschied hätte das Aufdecken nichts zu zeigen. Die
+  Marken der Reiche liegen auf dem unteren Rand. Auf schmalen Schirmen (unter 1000 px, Telefone) steht die
+  Ertragsübersicht über den Karten statt daneben. Der Bogen öffnet, wo man ihn verlassen hat, jedes andere
+  Fenster oben. Weltwunder in „Welt“ und die Wahl einer kostenlosen Technologie sind dieselben Karten.
+* **Aufdecken:** nach dem Popup (bzw. der Erklärung des Ersten Spiels) dreht sich eine Karte nach der anderen um,
+  vorher blass, danach erforschbar oder fort; der Bogen rollt dorthin. Ein Zeitalter, das ohne den Bogen aufging
+  (Freie Forschung, Wunder, Kopie), deckt sich beim nächsten Öffnen auf. „Keine“: gleich das Ergebnis.
+
+### Gemessen
+
+**Kapitel ohne die übrigen Siegwege** (KI statt des Menschen auf Platz 1, gegen die leichte KI des Kapitels):
+
+| | Partien | beendet | Median der Endrunde |
+|---|---|---|---|
+| Kapitel 1, Forschung | 40 | 40 | 6 |
+| Kapitel 2, Wirtschaft über 4/5 – Platz 1 leicht / mittel / schwer | je 40 | 17 / 18 / 21 bis Runde 40 | etwa 16 |
+| · dieselbe, Schwelle 2/3 (zwei Reihen) | je 60 | 46 und 37 bis Runde 30 | 8 bis 9 |
+| · dieselbe, Schwelle 3/5 (zwei Reihen) | je 60 | 56 und 51 bis Runde 30 | 5 (27 von 120 schon in Runde 2) |
+| Kapitel 3, Militär – Platz 1 leicht / mittel / schwer | je 40 | 38 bis 40 bis Runde 60 | 8 bis 11 |
+
+Kapitel 2 ist damit das eine, das sich hinziehen kann. Zu den Zahlen: Die KI plant in langen Partien schlecht
+(ihr Horizont schrumpft nach Runde 11), ein Mensch, der auf Bevölkerung spielt, dürfte es besser machen –
+das ist geschlossen, nicht gemessen. Der Autor hat die Zahlen vor der Entscheidung gesehen.
+
+**Erst versorgen, KI gegen KI** (`tools_ki.js selbst 200`, Schwer, Duell, dieselben Startwerte): v119 und v120
+Partie für Partie gleich – 133 Forschungs-, 40 Wirtschafts-, 27 Militärsiege, Median Runde 6. Duelle enden, bevor
+ein Defizit mit Massenmedien oder Gentechnik vorkommt. In den 40 Partien der Gegenprobe ändert die Regel eine
+(Aztekenreich, experimentell). Nicht gemessen: Partien mit Menschen, Marathon bis zum Ende.
+
+### Gefunden beim Prüfen
+
+* Die Sklaverei-Animation zeigte an einer Stadt mit 1 Bevölkerung „−1“, ohne dass sich die 1 änderte – kleinere als
+  2 können nicht opfern. Sie nimmt jetzt eine Stadt mit mindestens 2.
+* Die Ertragsübersicht im Bogen richtete sich nach einer Media Query, die im gedrehten Hochformat den falschen
+  Schirm misst; jetzt nach der Layoutklasse `w-full`.
+* Ein Schritt in `smoke.js` hing am Zufall („Hauptstadt nur auf erlaubten Feldern …“ nahm an, das Feld 0/0 liege
+  nie auf dem eigenen Plättchen) – mit `SMOKE_SEED` 2 und 5 schon in v119 rot. Behoben.
+
+### Abgesichert (v120)
+
+`test.js` (2121 → 2148 Assertions): fünfzehn Aktionen, jede mit demselben Aufruf mit und ohne Defizit – und dass es
+keine Aktion gibt, die dort fehlt (`HIST_AKTIONEN`); wie viel „genug“ ist, wen es nicht trifft, die KI, das
+Geschenk (auch aus einem Spielstand von v119), eine Aufzeichnung von v119 auf dem Brett; je Kapitel genau ein
+Siegweg. `smoke.js` (186 → 195 Schritte): dasselbe Blatt in beiden Modi (HTML verglichen), Umriss und Zeichen,
+das Freischalten, Zeilen und Lücken des Bogens, das Aufdecken mit vorgedrehter Uhr, die Vorschau jeder Technologie
+in beiden Sprachen samt unverändertem Spielstand, Maus, Halten, Nahrungszwang, Atomblitz. Zehn absichtlich
+kaputte Fassungen fielen alle auf. Gegenprobe gegen v119: 33 von 40 Partien gleich; vier unterscheiden sich nur im
+Zähler `popSpent`, eine durch das Versorgen, Kapitel 2 und 3 durch ihren Siegweg. Im Browser (Chromium, auch mit
+Berührung) von 844 × 390 bis 2560 × 1440 und gedreht: alle Karten gleich groß, die Vorschau nie über ihrer Karte
+und immer ganz im Bild. Nicht geprüft: Safari auf einem echten iPad – dort vor allem das Halten.
+
+## Technologiebogen: Grund wieder Papier, die Karten sandfarben (v121)
+
+Anweisung des Autors (28.12.), wörtlich:
+
+> Please don’t make the background in the research screen in this green color, keep it as it was before. If anything, change the background of the tech cards.
+
+* **Grund:** das Papier der übrigen Fenster (`--paper`), wie bis v119 – im Spiel, in der Legephase und in der
+  Fähigkeitswahl, samt der Kopfzeile mit den Feldern. Auch die Linien der Zeitalter haben wieder die Farbe von
+  damals.
+* **Karten:** der Ton trägt jetzt die Karte: Sand (`--karte`, `#e6d3a0`). Verglichen mit Weiß (hebt sich vom
+  Papier kaum ab), Gelb (drängt sich vor) und Blaugrau (liest sich wie die Farbe eines Reichs); ausgesucht nach
+  Bildern desselben Bogens. Erschlossen aus der ersten Anweisung („a background more distinct from the actual
+  background“): dunkler als das Papier, nicht heller. Zu teuer: heller Sand, gestrichelter Rand; Zeitalter noch zu:
+  blass; ausgewürfelt und nicht dabei: weiter nur der gestrichelte Platz. Erforscht bleibt grün – so war es auch bis
+  v119. Weltwunder in „Welt“ und die Wahl einer kostenlosen Technologie folgen, es sind dieselben Karten.
+* **Gemessen** (Abstand der Helligkeiten nach WCAG): Karte gegen Papier 1,29, bis v119 waren es 1,08. Die Schrift
+  auf der Karte 5,3 – mit dem bisherigen Grauton wären es 3,9, sie ist deshalb etwas dunkler.
+* **Gefunden beim Prüfen:** Neben der stehenden Kopfzeile lugte beim Rollen der Schatten der Karten hervor (auf
+  Grün kaum zu sehen). Die Kopfzeile reicht jetzt so weit wie er.
+
+Abgesichert: `smoke.js` (195 → 196 Schritte) prüft, dass keine Regel dem Bogen einen eigenen Grund gibt, dass
+Fenster und Kopfzeile auf Papier liegen und dass sich die Karte davon abhebt und lesbar bleibt; drei absichtlich
+falsche Fassungen (grüner Grund, grüne Kopfzeile, Karten wie in v119) fielen auf. Der Schritt von v120, der den
+grünen Grund verlangte, ist fort. Keine Regel des Spiels hat sich geändert. Angesehen im Browser (Chromium): Bogen
+in allen Zuständen, Kapitel 1, Vorschau, Aufdecken, Legephase, kostenlose Technologie, Weltwunder, Telefon quer.

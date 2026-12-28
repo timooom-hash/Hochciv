@@ -8229,6 +8229,12 @@ function kiAbwehrLage(popKI, gross) {
     eq([p.res.sci - vor.sci, p.res.food - vor.food, p.res.coins - vor.coins], [inc.sci, Math.max(0, inc.food), inc.coins],
       'genau das Einkommen noch einmal dazu');
     eq([collectIncomeNow(S, 0), incomeNowOpen(p), p.incomeNowUsed], [T('Schon eingesammelt – einmal je Partie.'), false, 1], 'nur einmal je Partie');
+    // v120: mit einem Defizit und Massenmedien erst versorgen (alle übrigen Aktionen: Abschnitt v120)
+    const H = spiel('china'), h = H.players[0];
+    h.techs.massenmedien = true; capitalOf(H, 0).pop = 40; beginTurn(H); h.res.coins = 9;
+    const nein = collectIncomeNow(H, 0) === T('Erst die Bevölkerung versorgen: %s 🌾 fehlen.', h.foodDeficit);
+    h.foodDeficit = 0;
+    eq([nein, collectIncomeNow(H, 0)], [true, null], 'mit Nahrungsdefizit erst nach dem Versorgen');
     eq(collectIncomeNow(spiel('griechenland'), 0), T('Das kann nur China.'), 'andere können das nicht');
     eq(freeActions(spiel('china'), 0), freeActions(spiel('griechenland'), 0),
       'das Zugende fragt nicht danach (eine Frage der Wahl, keine vergessene Aktion)');
@@ -8509,7 +8515,8 @@ function kiAbwehrLage(popKI, gross) {
    du ziehst zuerst. Stufe 1 ohne Armeen, Macht, Militär- und Spezialfeld, Wachstum,
    Wirtschafts- und Militärsieg, Fähigkeiten und ohne elf Technologien (LEHR_OHNE); Stufe 2 dazu
    Wachstum, Wirtschaftssieg und die elf; Stufe 3 dazu das Militär; Stufe 4 die normale Partie als
-   England mit Seemacht. Stufe 1 bis 3: Lage und Hauptstadt vorab gewählt (mindestens 4 Nahrung samt
+   England mit Seemacht. Seit v120 führt in Stufe 1 bis 3 nur ein Weg zum Sieg: Forschung, Wirtschaft, Militär
+   (eigener Abschnitt unten). Stufe 1 bis 3: Lage und Hauptstadt vorab gewählt (mindestens 4 Nahrung samt
    Münzen 2:1, alles Land in einem Stück). Gegenprobe zu jeder Regel: die gewöhnliche Partie. */
 {
   const L = [1, 2, 3].map(st => newGame(lehrCfg(st, 4711)));
@@ -8534,7 +8541,7 @@ function kiAbwehrLage(popKI, gross) {
     'Stufe 1: zwei Felder, 20 Technologien; Stufe 2: 31; Stufe 3: drei Felder, 46');
   eq(L.map(S => LEHR_OHNE.filter(k => techActive(S, TECH_BY_KEY[k])).length), [0, 11, 11], 'die elf fehlen nur in Stufe 1');
   eq(L.map(S => [techActive(S, SINGULARITY), techCost(S, 0, SINGULARITY)]).concat([[true, techBase(N, SINGULARITY)]]),
-    [[true, 60], [true, 120], [true, 120], [true, 120]], 'die Singularität: in Stufe 1 für 60 (Rückfrage beim Autor), sonst wie immer 120');
+    [[true, 60], [false, 120], [false, 120], [true, 120]], 'die Singularität: in Stufe 1 für 60 (Rückfrage beim Autor), in 2 und 3 keine (v120), sonst wie immer 120');
   eq(L.map(S => S.players.every(p => Object.keys(p.avail).every(k => techActive(S, TECH_BY_KEY[k])))), [true, true, true],
     'verfügbar gewürfelt ist nur, was es in der Stufe gibt');
   {
@@ -8633,10 +8640,12 @@ function kiAbwehrLage(popKI, gross) {
     eq(en, auswahl, 'auf Englisch dieselben Stellen');
   }
 
-  // --- KI gegen KI: nichts aus dem, was die Stufe weglässt, und jede Partie endet
+  /* --- KI gegen KI: nichts aus dem, was die Stufe weglässt, und jede Partie endet auf dem Weg ihrer Stufe
+         (v120). Stufe 2 darf offen bleiben: mehr als 4/5 der Weltbevölkerung schafft leicht gegen leicht nur
+         etwa jede zweite (ANNAHMEN.md v120) – hier eine, die endet, und eine, die offen bleibt. */
   {
     const enden = [], fremd = [];
-    for (const [st, seed] of [[1, 4801], [1, 4802], [2, 4803], [3, 4804], [4, 4805]]) {
+    for (const [st, seed] of [[1, 4801], [1, 4802], [2, 4803], [2, 4807], [3, 4804], [3, 4806], [4, 4805]]) {
       const cfg = st === 4 ? null : lehrCfg(st, seed);
       let S;
       if (cfg) { cfg.players = cfg.players.map(p => Object.assign({}, p, { kind: 'ki', kiLevel: 'leicht' })); S = newGame(cfg); }
@@ -8653,8 +8662,8 @@ function kiAbwehrLage(popKI, gross) {
       }
       enden.push(st + ': ' + (S.over ? S.over.how.split(' (')[0] + ' R' + S.round : 'offen'));
     }
-    eq([enden.every(e => /: (Militärsieg|Forschungssieg|Wirtschaftssieg) R\d+$/.test(e)), enden.slice(0, 2).every(e => e.includes('Forschungssieg')), [...new Set(fremd)]],
-      [true, true, []], `KI gegen KI: ${enden.join(', ')}`);
+    const weg = { 1: /^1: Forschungssieg R\d+$/, 2: /^2: (Wirtschaftssieg R\d+|offen)$/, 3: /^3: Militärsieg R\d+$/, 4: /^4: \S+sieg R\d+$/ };
+    eq([enden.filter(e => !weg[e[0]].test(e)), enden.some(e => /^2: Wirtschaftssieg/.test(e)), [...new Set(fremd)]], [[], true, []], `KI gegen KI: ${enden.join(', ')}`);
   }
 }
 
@@ -8680,6 +8689,196 @@ function kiAbwehrLage(popKI, gross) {
   const X = histStand(M.hist, M.hist.acts.length);
   eq([!!X.players[0].techs.bergbau, tileYield(M, 0, 'B')], [true, [1, 0, 2]], 'die Aufzeichnung spielt nach; es gilt die neue Wirkung');
   eq(JSON.stringify(migrateState(JSON.parse(JSON.stringify(M)))) === JSON.stringify(M), true, 'ein zweites Mal ändert nichts');
+}
+
+/* ====================================================================== v120 */
+/* --- Erst versorgen (Anweisung des Autors): „If a player has negative food and a conversion tech, the game
+       first should force him to convert enough food before any other actions." Jede Aktion wird mit demselben
+       Aufruf zweimal versucht: mit Defizit lehnt sie mit genau diesem Grund ab und ändert nichts, ohne geht
+       sie. Welche Aktionen es gibt, sagt HIST_AKTIONEN – eine neue fällt hier auf. */
+{
+  const GRUND = n => `Erst die Bevölkerung versorgen: ${n} 🌾 fehlen.`;
+  // Griechenland mit allem, was eine Aktion braucht; das Land bringt weniger, als die Bevölkerung isst
+  const hungrig = (techs = ['massenmedien'], opts = {}) => {
+    const S = mkX('griechenland', Object.assign({ wonders: true, ability: 'gratistech' }, opts));
+    const p = S.players[0];
+    techs.forEach(k => { p.techs[k] = true; });
+    capitalOf(S, 0).pop = 40; capitalOf(S, 1).pop = 40;
+    S.cur = 0;
+    beginTurn(S);
+    p.res.coins = 300; p.res.sci = 300;
+    return S;
+  };
+  const H = hungrig(), hp = H.players[0];
+  eq([hp.foodDeficit > 0, mustFeed(H, 0), feedFirst(H, 0) === GRUND(hp.foodDeficit)], [true, true, true],
+    `Defizit ${hp.foodDeficit} mit Massenmedien: erst versorgen`);
+
+  // je Aktion ein Aufruf, der ohne Defizit geht; `vor` richtet den Stand her
+  const nahFrei = S => { const c = capitalOf(S, 0); return within(c.r, c.c, 6).find(([r, q]) => !canFound(S, 0, r, q)); };
+  const armee = S => { const c = capitalOf(S, 0), [r, q] = spotBy(S, c); S.armies.push({ id: 990, owner: 0, r, c: q, mp: 3, born: 0 }); return S.armies[S.armies.length - 1]; };
+  const AUFRUF = {
+    doResearch: [S => { S.players[0].avail.schrift = true; }, S => doResearch(S, 0, 'schrift')],
+    useFreeTech: [S => { S.players[0].avail.schrift = true; }, S => useFreeTech(S, 0, 'schrift')],
+    useFreePick: [S => addFreePick(S, 0, { n: 1, why: 'Test' }), S => useFreePick(S, 0, 'schrift')],
+    useBackPick: [S => { S.players[0].backPicks = [{ age: 0, f: 0 }]; }, S => useBackPick(S, 0, 'schrift')],
+    copyTech: [S => { S.players[0].techs.internet = true; S.players[1].techs.schrift = true; }, S => copyTech(S, 0, 'schrift', 'internet')],
+    growCity: [null, S => growCity(S, 0, capitalOf(S, 0), 'paid')],
+    growAll: [null, S => { const r = growAll(S, 0, 'paid'); return r.done ? null : r.why[0]; }],
+    buildArmy: [null, S => buildArmy(S, 0, capitalOf(S, 0))],
+    moveArmy: [armee, S => { const a = S.armies.find(x => x.id === 990); return moveArmy(S, a, ...neighbors(a.r, a.c).find(([r, c]) => isLand(S, r, c) && !cityAt(S, r, c) && !armyAt(S, r, c))); }],
+    buyPower: [null, S => buyPower(S, 0, 1)],
+    buildRoad: [S => { S.players[0].techs.rad = true; }, S => buildRoad(S, 0, ...spotBy(S, capitalOf(S, 0)), 1)],
+    foundCity: [null, S => foundCity(S, 0, ...nahFrei(S))],
+    claimTile: [S => { S.players[0].techs.kolonialismus = true; }, S => { const c = capitalOf(S, 0);
+      return claimTile(S, 0, ...within(c.r, c.c, 6).find(([r, q]) => terrainAt(S, r, q) === 'G' && !cityAt(S, r, q) && !S.players.some((_, i) => controlledTiles(S, i).has(key(r, q))))); }],
+    nuke: [S => { S.players[0].techs.atomwaffen = true; }, S => nuke(S, 0, capitalOf(S, 1).r, capitalOf(S, 1).c)],
+    buildWonder: [null, S => buildWonder(S, 0, capitalOf(S, 0), availableWonders(S).find(w => !canBuildWonder(S, 0, capitalOf(S, 0), w.k)).k)],
+  };
+  // Opfern geht mit einer Technologie der Moderne ohnehin nicht (unten), das Mandat des Himmels hat nur China (dort, v111)
+  const eigens = ['sacrifice', 'sacrificeAll', 'collectIncomeNow'], frei = ['coverPop', 'uncoverPop'], zug = ['finishTurn', 'advanceTurn', 'endTurn', 'botTurn'];
+  eq(HIST_AKTIONEN.filter(n => !AUFRUF[n] && !eigens.includes(n) && !frei.includes(n) && !zug.includes(n)), [], 'jede Aktion des Spiels ist hier geprüft');
+  const satt = S => { S.players[0].foodDeficit = 0; return S; };
+  const bild = S => JSON.stringify([S.players, S.cities, S.armies, S.roads, S.bought, S.wonders]);
+  const falsch = [];
+  for (const [n, [vor, ruf]] of Object.entries(AUFRUF)) {
+    const S = hungrig(), T0 = satt(hungrig());
+    if (vor) { vor(S); vor(T0); }
+    const stand = bild(S), nein = ruf(S), ja = ruf(T0);
+    if (nein !== GRUND(S.players[0].foodDeficit) || bild(S) !== stand) falsch.push(n + ' mit Defizit: ' + nein);
+    if (ja) falsch.push(n + ' ohne Defizit: ' + ja);
+  }
+  eq(falsch, [], `${Object.keys(AUFRUF).length} Aktionen: mit Defizit abgelehnt und nichts geändert, ohne gehen sie`);
+  {
+    const O = hungrig();
+    O.players[0].techs.sklaverei = true;
+    eq([sacrifice(O, 0, capitalOf(O, 0)) === GRUND(O.players[0].foodDeficit), sacrificeAll(O, 0).done], [true, 0], 'Opfern ebenso (mit einer Technologie der Moderne ginge es ohnehin nicht)');
+  }
+
+  // --- „genug": bis das Defizit weg ist – oder so viel, wie da ist
+  const d = hp.foodDeficit;
+  eq(blockingIssues(H, 0).includes(GRUND(d)), true, 'auch der Zug endet nicht');
+  coverPop(H, 0, 'coins', 1);
+  eq([mustFeed(H, 0), hp.foodDeficit], [true, d - FEED_COIN_RATE], 'eine Münze reicht nicht');
+  coverPop(H, 0, 'coins', Math.ceil(hp.foodDeficit / FEED_COIN_RATE));
+  eq([mustFeed(H, 0), hp.foodDeficit, popOpen(hp) > 0, blockingIssues(H, 0).length, buyPower(H, 0, 1)], [false, 0, true, 0, null],
+    'Defizit gedeckt: weiter – auch wenn die Bevölkerung noch von der Nahrung isst');
+  eq(uncoverPop(H, 0, 'coins', 1), null, 'zurücknehmen geht im selben Zug');
+  eq([mustFeed(H, 0), buyPower(H, 0, 1) === GRUND(hp.foodDeficit)], [true, true], '… dann ist wieder erst zu decken');
+  {
+    const A = hungrig(), q = A.players[0];
+    q.res.coins = 3; q.res.sci = 50;                       // Gentechnik fehlt: Wissenschaft hilft nicht
+    coverPop(A, 0, 'coins', 99);
+    eq([q.res.coins, q.foodDeficit > 0, mustFeed(A, 0), feedFirst(A, 0), growAll(A, 0, 'paid').why[0] === GRUND(q.foodDeficit)], [0, true, false, null, false],
+      'nichts mehr einzusetzen: der Rest bleibt offen, und es geht weiter');
+    const G2 = hungrig(['gentechnik']), g = G2.players[0];
+    g.res.sci = g.foodDeficit;
+    eq([mustFeed(G2, 0), coverPop(G2, 0, 'sci', g.foodDeficit), mustFeed(G2, 0), g.res.sci], [true, null, false, 0], 'Gentechnik: mit Wissenschaft, 1 zu 1');
+  }
+  // --- wen es nicht trifft: ohne die Technologien und Bots – wie bis v119
+  {
+    const O = hungrig([]), B = hungrig();
+    B.players[0].kind = 'bot';
+    eq([O.players[0].foodDeficit > 0, mustFeed(O, 0), buyPower(O, 0, 1), mustFeed(B, 0)], [true, false, null, false], 'ohne Massenmedien und Gentechnik keine Sperre, für Bots nie');
+  }
+  // --- die Technologie kommt mitten im Zug: vor der nächsten Aktion ist zu decken
+  {
+    const M = hungrig([]);
+    M.players[0].avail.massenmedien = true;
+    eq([doResearch(M, 0, 'massenmedien'), buyPower(M, 0, 1) === GRUND(M.players[0].foodDeficit)], [null, true], 'Massenmedien mitten im Zug erforscht: vor der nächsten Aktion versorgen');
+  }
+  // --- die KI: deckt zuerst, sobald sie kann, und bringt ihren Zug zu Ende
+  {
+    const K = newGame({ players: [{ civ: 'griechenland', kind: 'ki', kiLevel: 'mittel' }, { civ: 'england', kind: 'ki', kiLevel: 'mittel' }], seed: 7 });
+    const pi = K.cur, k = K.players[pi];
+    k.techs.massenmedien = true; K.cities.forEach(c => { c.pop = 40; });
+    beginTurn(K); k.res.coins = 30;
+    const offen = k.foodDeficit;
+    histZiel(K); kiTurn(K, pi); histZiel(null);
+    eq([offen > 0, K.hist.acts[0].f, K.hist.acts[0].a[2], k.foodDeficit, K.hist.acts.length > 1, blockingIssues(K, pi)], [true, 'coverPop', Math.ceil(offen / FEED_COIN_RATE), 0, true, []],
+      `KI: zuerst ${Math.ceil(offen / FEED_COIN_RATE)} Münzen gegen das Defizit von ${offen}, dann ${K.hist.acts.length - 1} weitere Aktionen`);
+  }
+}
+/* --- Der zweite gemeldete Fehler: „If i converted 10 coins into food the previous turn, i could ‘undo’ it the
+       next turn, getting 10 free coins." – die eingesetzten Einheiten gehören dem Zug, in dem sie eingesetzt wurden */
+{
+  const zug = S => { endTurn(S); endTurn(S); };
+  const S = newGame({ players: [{ civ: 'griechenland', kind: 'human' }, { civ: 'england', kind: 'human' }], seed: 7 });
+  const me = S.cur, p = S.players[me];
+  p.techs.massenmedien = true; p.techs.gentechnik = true;
+  S.cities.forEach(c => { c.pop = 40; });
+  zug(S);
+  p.res.coins = 30; p.res.sci = 30;
+  coverPop(S, me, 'coins', 5); coverPop(S, me, 'sci', 4);
+  eq([p.popSpent, uncoverPop(S, me, 'coins', 1), p.popSpent, p.res.coins], [{ sci: 4, coins: 4 }, null, { sci: 4, coins: 4 }, 26], 'im selben Zug lässt sich eine Münze zurücknehmen');
+  zug(S);
+  const vor = Object.assign({}, p.res);
+  eq([p.popSpent, uncoverPop(S, me, 'coins', 10), uncoverPop(S, me, 'sci', 10), p.res], [{ sci: 0, coins: 0 }, 'Nichts zurückzunehmen.', 'Nichts zurückzunehmen.', vor],
+    'im nächsten Zug nicht mehr: keine Münze und keine Wissenschaft geschenkt');
+  // ein Spielstand von v119, der die alten Einheiten noch trägt
+  p.popSpent = { sci: 4, coins: 10 };
+  eq([uncoverPop(S, me, 'coins', 10), p.res.coins, p.popSpent], ['Nichts zurückzunehmen.', vor.coins, { sci: 0, coins: 0 }], 'auch ein gespeicherter Stand von v119 gibt nichts her');
+}
+/* --- Das Analysebrett spielt Partien von vor v120 weiter nach – mit den Aktionen, die damals gingen */
+{
+  const S = newGame({ players: [{ civ: 'griechenland', kind: 'human' }, { civ: 'england', kind: 'human' }], seed: 7 });
+  const me = S.cur, p = S.players[me];
+  p.techs.massenmedien = true;
+  S.cities.forEach(c => { c.pop = 40; });
+  S.altFutter = true;                                       // so spielte v119
+  histZiel(S);
+  finishTurn(S, []); advanceTurn(S); finishTurn(S, []); advanceTurn(S);
+  const macht = buyPower(S, me, 1);
+  coverPop(S, me, 'coins', 2);
+  finishTurn(S, []); advanceTurn(S); finishTurn(S, []); advanceTurn(S);
+  const geschenkt = uncoverPop(S, me, 'coins', 2);
+  histZiel(null);
+  const h = S.hist, n = h.acts.length, bild = X => JSON.stringify([X.players.map(q => [q.res, q.power, q.foodDeficit, q.popSpent, q.popCovered]), X.round, X.cur]);
+  const start = JSON.parse(h.start); delete start.altFutter; h.start = JSON.stringify(start);     // v119 kannte das Kennzeichen nicht
+  h.app = 'v119';
+  const alt = bild(histStand(h)) === bild(S);
+  h.app = 'v120';
+  const neu = bild(histStand(h)) === bild(S);
+  eq([macht, geschenkt, alt, neu], [null, null, true, false], `Aufzeichnung von v119 (${n} Aktionen, Macht trotz Defizit und das Geschenk): nachgespielt wie damals – mit den Regeln von heute wäre es ein anderer Stand`);
+  h.app = 'v119'; delete S.altFutter;
+  S.over = { winner: 0, winners: [0], how: 'Test' };
+  anOeffnen(S);
+  eq([[...AN.knoten.values()].filter(k => k.id).every(k => k.zeilen), AN.S.altFutter || null], [true, AN.S.altFutter || null], 'das Brett öffnet sie, jeder Schritt beschriftet');
+  anSchliessen();
+  // was v120 aufzeichnet, spielt es mit seinen eigenen Regeln nach
+  eq([histAlt({ app: APP_VERSION }), histAlt({ app: 'v119' }), histAlt({ app: null }), histAlt({ app: 'v121' })], [false, true, true, false], 'histAlt: vor v120 alt, seitdem neu');
+}
+/* --- Kapitel 1 bis 3 (Anweisung des Autors): „only the corresponding victory type should be available" */
+{
+  const L = [1, 2, 3].map(st => newGame(lehrCfg(st, 4720))), N = mk('griechenland'), alle = L.concat([N]);
+  eq(alle.map(S => [forschungssiegAn(S), wirtschaftAn(S), militaerAn(S)]), [[true, false, false], [false, true, false], [false, false, true], [true, true, true]],
+    'Kapitel 1 Forschung, 2 Wirtschaft, 3 Militär – sonst alle drei');
+  // Forschungssieg: auch mit jeder Technologie und genug Wissenschaft nur in Kapitel 1 und sonst
+  const NEIN = 'In dieser Partie gibt es keinen Forschungssieg.';
+  eq(alle.map(S => {
+    const X = stateCopy(S), p = X.players[0];
+    techPool(X).forEach(t => { p.techs[t.k] = true; }); p.res.sci = 999;
+    X.cities.forEach(c => { c.pop = 1; });
+    const angeboten = researchable(X, 0).some(t => t.k === 'singularitaet'), geschenkt = grantTech(stateCopy(X), 0, 'singularitaet', 'Test');
+    return [singularityReady(p, X), angeboten, geschenkt, doResearch(X, 0, 'singularitaet'), (X.claims || []).length];
+  }), [[true, true, null, null, 1], [false, false, NEIN, NEIN, 0], [false, false, NEIN, NEIN, 0], [true, true, null, null, 1]], 'die Singularität: nicht in Kapitel 2 und 3, auch nicht geschenkt');
+  // Wirtschaftssieg: 90 von 91 Bevölkerung
+  eq(alle.map(S => { const X = stateCopy(S); X.claims = []; X.over = null; capitalOf(X, 0).pop = 90; checkEconomyRoundEnd(X); return X.claims.map(c => c.how.split(' ')[0]); }),
+    [[], ['Wirtschaftssieg'], [], ['Wirtschaftssieg']], 'der Wirtschaftssieg: nur in Kapitel 2 – und sonst');
+  // Militärsieg: Kapitel 3 – die gegnerische Hauptstadt fällt
+  {
+    const X = stateCopy(L[2]), er = capitalOf(X, 1);
+    X.players[0].power = 99;
+    const [r, c] = neighbors(er.r, er.c).find(([a, b]) => isLand(X, a, b) && !cityAt(X, a, b));
+    X.armies.push({ id: 991, owner: 0, r, c, mp: 3, born: 0 });
+    X.sieges['0|' + er.id] = 1;
+    finishTurn(X, []);
+    eq([!!X.over, X.over && X.over.how.split(' ')[0]], [true, 'Militärsieg'], 'Kapitel 3: die gegnerische Hauptstadt erobert – sofort gewonnen');
+  }
+  // die KI rechnet in Kapitel 2 und 3 nicht mit der Singularität
+  eq(alle.map(S => { const X = stateCopy(S); X.players[1].kind = 'ki'; X.players[1].kiLevel = 'mittel'; return kiSingularityTurns(X, 1, kiContext(X, 1)) >= 99; }), [false, true, true, false],
+    'die KI plant keinen Forschungssieg, den es nicht gibt');
+  // die Texte dazu: der Rabatt der Wissenschaftlichen Methode nennt die Singularität nur, wo es sie gibt
+  eq(alle.map(S => /−10/.test(techEffect(TECH_BY_KEY.wiss_methode, S))), [true, false, false, true], 'Wissenschaftliche Methode: „−10" nur mit Singularität');
 }
 
 (async () => {
