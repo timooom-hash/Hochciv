@@ -150,12 +150,11 @@ function placeTechView() {
     [1, 2].forEach(lvl => {
       const pool = poolOf(V, lvl);
       if (!pool.length) return;
-      h += pool.map(k => WONDER_BY_KEY[k]).map(w => `<button class="tech avail" disabled>
-        <b>${w.n}</b><span class="eff">${T('Stufe %s', w.lvl)} · ${w.e}</span></button>`).join('');
+      h += '<div class="karten">' + pool.map(k => WONDER_BY_KEY[k]).map(w =>
+        `<button class="tech avail" disabled>${karteInnen(w.n, '', T('Stufe %s', w.lvl) + ' · ' + w.e)}</button>`).join('') + '</div>';
     });
   }
-  modal(T('%s · Forschung vor dem Legen', civ.n), h);
-  $('overlay').classList.add('wide');
+  bogenFenster(T('%s · Forschung vor dem Legen', civ.n), h, { S: V, pi: seat.idx });
 }
 /* Weltansicht in der Legephase (v99, Anweisung des Autors – wie „Forschung“ daneben): die
    Reiche in Zugfolge mit ihren Fähigkeiten, dazu Ereignisse und Weltwunder dieser Partie. Die
@@ -185,8 +184,8 @@ function placeWorldView() {
       const pool = poolOf(V, lvl);
       if (!pool.length) continue;
       h += `<p class="sub" style="margin-top:10px">${T('Weltwunder im Stapel, Stufe %s', lvl)}</p>`;
-      h += pool.map(k => `<div class="tech avail"><span class="c">${WONDER_BY_KEY[k].lvl}</span>
-        <b>${WONDER_BY_KEY[k].n}</b><span class="eff">${WONDER_BY_KEY[k].e}</span></div>`).join('');
+      h += '<div class="karten">' + pool.map(k => WONDER_BY_KEY[k]).map(w =>
+        `<div class="tech avail">${karteInnen(w.n, w.lvl, w.e)}</div>`).join('') + '</div>';
     }
   }
   if (!st.cfg.events && !st.cfg.wonders)

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Required Notice: Copyright 2026 Thomas Pantle
 /* js/ui/lehrgang.js – Erstes Spiel (v117 als „Alternatives Tutorial", seit v118 hinter „Erstes Spiel";
-   Anweisungen des Autors): die Seite mit den vier Stufen, die Erklärungen als Popup und ihre Bilder. Aufbau und Karte: js/lehrgang.js, die Regeln der Stufen:
+   Anweisungen des Autors): die Seite mit den vier Stufen – seit v120 „Kapitel 1: …“ bis „Kapitel 4: …“, eines
+   nach dem anderen freigeschaltet –, die Erklärungen als Popup und ihre Bilder. Aufbau und Karte: js/lehrgang.js, die Regeln der Stufen:
    LEHR_REGELN in js/data.js. Teil der Oberfläche; alle Skripte teilen einen globalen Gültigkeitsbereich,
    die Reihenfolge steht in index.html (die einzige Liste).
 
@@ -13,7 +14,7 @@
      Erträge; beim ersten Technologiebogen das Forschen; sobald ein Preis zum ersten Mal Münzen enthält,
      der Umtausch 2:1; im ersten Zug, sobald es für nichts mehr reicht, „Zug beenden" (Rückfrage beim
      Autor: nur im ersten Zug); nach dem ersten Zug der Abschluss
-   · Stufe 2: zu Beginn Wachstum, Wirtschaftssieg und neue Technologien; beim ersten Blatt mit Wachstum
+   · Stufe 2: zu Beginn Wachstum, Wirtschaftssieg (geprüft am Rundenende, v120) und neue Technologien; beim ersten Blatt mit Wachstum
      (eigene Stadt oder „Fähigkeiten") Wachstumskosten und Nahrungsgrenze
    · Stufe 3: zu Beginn der Kampf (mit zwei Bildern), der Militärsieg und das dritte Feld; nach der ersten
      Armee Präsenz und Macht; Macht ohne Armee wird beim ersten Mal abgelehnt; nach dem ersten Angriff
@@ -26,22 +27,31 @@ const LEHR_KEY = 'hochciv.lehr';          // auf dem Gerät: { gewonnen: [Stufen
 let LEHR_RUHE_MS = 250;                    // so lange nimmt „OK" nach dem Öffnen keinen Tipp an; Tests: 0
 
 /* ------------------------------------------------------------------ Seite und Start */
+let lehrSitzung = [];                     // dieselben, falls das Gerät nichts merken kann (privater Modus) – sonst bliebe Kapitel 2 dort zu
 function lehrGewonnen() {
   const o = (typeof load === 'function' && load(LEHR_KEY)) || {};
-  return Array.isArray(o.gewonnen) ? o.gewonnen.filter(n => LEHR_STUFEN.includes(n)) : [];
+  return LEHR_STUFEN.filter(n => lehrSitzung.includes(n) || (Array.isArray(o.gewonnen) && o.gewonnen.includes(n)));
 }
 function lehrGewonnenMerken(stufe) {
   const alt = lehrGewonnen();
-  if (LEHR_STUFEN.includes(stufe) && !alt.includes(stufe)) store(LEHR_KEY, { gewonnen: alt.concat(stufe) });
+  if (!LEHR_STUFEN.includes(stufe) || alt.includes(stufe)) return;
+  lehrSitzung = alt.concat(stufe);
+  store(LEHR_KEY, { gewonnen: lehrSitzung });
 }
 // Die Namen der Stufen – wie der Autor sie genannt hat; Stufe 3 und 4 heißen wie ihr Feld
 const lehrName = n => n === 1 ? T('Forschung und Expansion') : n === 2 ? T('Wachstum und Wirtschaftssieg') : FIELDS[n - 1];
-/* Die Seite hinter „Erstes Spiel" (seit v118 nur sie): vier Stufen, frei wählbar, ohne Unterzeilen; gewonnene
-   mit Haken (Rückfrage beim Autor). Wer sie schließt, steht wieder, wo er war. */
+const lehrTitel = n => T('Kapitel %s: %s', n, lehrName(n));
+/* Freigeschaltet (v120, Anweisung des Autors): zu Beginn nur Kapitel 1, jedes weitere, sobald das davor
+   gewonnen ist (Rückfrage beim Autor: abgeschlossen heißt gewonnen, wie der Haken). Wer eines schon
+   gewonnen hat – bis v119 waren alle frei wählbar –, behält es. */
+const lehrFrei = n => n === 1 || lehrGewonnen().some(g => g === n || g === n - 1);
+/* Die Seite hinter „Erstes Spiel" (seit v118 nur sie): die vier Kapitel untereinander, ohne Unterzeilen;
+   gewonnene mit Haken (Rückfrage beim Autor), noch nicht freigeschaltete ausgegraut (v120). Wer sie
+   schließt, steht wieder, wo er war. */
 function lehrSeite() {
   const fertig = lehrGewonnen();
   modal(T('Erstes Spiel'), `<div class="lehr-wahl">${LEHR_STUFEN.map(n =>
-    `<button class="btn" data-lehr="${n}"><span>${n}. ${esc(lehrName(n))}${fertig.includes(n) ? ' <span class="lehr-ja">✓</span>' : ''}</span></button>`).join('')}</div>`);
+    `<button class="btn" data-lehr="${n}"${lehrFrei(n) ? '' : ' disabled'}><span>${esc(lehrTitel(n))}${fertig.includes(n) ? ' <span class="lehr-ja">✓</span>' : ''}</span></button>`).join('')}</div>`);
   $('ov-body').querySelectorAll('[data-lehr]').forEach(b => b.onclick = () => startLehr(+b.dataset.lehr));
 }
 /* Eine neue Partie der Stufe – von der Seite (gegen die leichte KI), mit „Nochmal spielen" und „Weiter" am
@@ -82,10 +92,9 @@ function lehrZeigen() {
   if (L.offen || !L.queue.length) return;
   const it = L.offen = L.queue.shift();
   forschSchliessen(true);                 // ein Popup „Forschung sichtbar" geht vorher zu
-  const box = $('lpop'), still = forschStill() || prefs.anim === 'aus', dauer = forschDauer();
-  box.style.setProperty('--warte', Math.round(dauer * 0.2) + 'ms');
-  box.style.setProperty('--wachsen', Math.round(dauer * 0.35) + 'ms');
-  box.style.setProperty('--danach', Math.round(dauer * 0.55) + 'ms');
+  vsWeg();                                // … und eine Vorschau (v120)
+  const box = $('lpop'), still = forschStill() || prefs.anim === 'aus';
+  forschTakt(box);
   box.querySelector('.lpop-titel').innerHTML = it.titel || '';
   const inhalt = box.querySelector('.lpop-inhalt');
   inhalt.innerHTML = it.html;
@@ -112,6 +121,7 @@ function lehrOk() {
   if (it.persist !== false && S && S.lehr) { S.lehr.gesehen[it.id] = true; saveGame(); }
   if (it.nachher) it.nachher();
   if (L.queue.length) lehrZeigen(); else lehrPruefen();
+  forschFrei();                             // kam kein weiteres, geht weiter, was darauf wartet (v120)
 }
 function lehrBildAus(L) {
   if (!L.lauf) return;
@@ -241,39 +251,57 @@ const lehrKopie = k => ({
   kundschafterei: T('für das Doppelte ihrer Kosten in Münzen'), spionage: T('für ihre Kosten in Münzen'), internet: T('kostenlos'),
 })[k];
 /* Die Erklärungen – kurz, mit den Zahlen der Regeln (aus den Konstanten bzw. aus dem Stand davor und
-   danach, so stimmen sie auch, wenn schon eine verwandte Technologie da ist). */
+   danach, so stimmen sie auch, wenn schon eine verwandte Technologie da ist). Seit v120 stehen sie auch in der
+   Vorschau jeder Technologie (js/ui/vorschau.js), also vor dem Forschen: deshalb ohne „jetzt“, für alle
+   Technologien – auch die der Weltwunder und die Erträge (lehrErtrag) –, und wo sich nichts ändert, sagt
+   lehrSchon genau das. */
+const lehrSchon = () => lehrP(T('Du hast schon etwas mindestens ebenso Gutes.'));
+const lehrStatt = (neu, alt, satz) => neu === alt ? lehrSchon() : lehrP(satz);
 const LEHR_TECH = {
   // Stufe 2: Forschung und Produktion
-  philosophie: () => lehrP(T('Ab jetzt reicht beim Würfeln um die Verfügbarkeit eine 3 statt einer 4 – in jedem Zeitalter, das du von jetzt an öffnest, ist jede Technologie mit 2/3 statt 1/2 Chance verfügbar.')),
-  alchemie: () => lehrP(T('Wissenschaft kann jetzt Münzen bezahlen, 1 zu 1.')),
-  wiss_methode: (A, B) => lehrP(T('Jede Technologie kostet jetzt weniger: %s in der Antike, %s im Mittelalter, %s in der Industrialisierung, %s in der Moderne und %s bei der Singularität.',
-    ...methodDiscount(B).map(n => n * discountFactor(B)))),
-  computertechnik: (A, B, pi) => lehrP(T('Münzen bezahlen Wissenschaft jetzt %s zu 1 statt %s zu 1.', rates(B, pi).coinsToSci, rates(A, pi).coinsToSci)),
+  philosophie: () => lehrP(T('Beim Würfeln um die Verfügbarkeit reicht eine 3 statt einer 4: In jedem Zeitalter, das du danach öffnest, ist jede Technologie mit 2/3 statt 1/2 Chance verfügbar.')),
+  alchemie: () => lehrP(T('Wissenschaft kann Münzen bezahlen, 1 zu 1.')),
+  wiss_methode: (A, B) => {
+    const w = methodDiscount(B).map(n => n * discountFactor(B));
+    return lehrP(forschungssiegAn(B)
+      ? T('Jede Technologie kostet weniger: %s in der Antike, %s im Mittelalter, %s in der Industrialisierung, %s in der Moderne und %s bei der Singularität.', ...w)
+      : T('Jede Technologie kostet weniger: %s in der Antike, %s im Mittelalter, %s in der Industrialisierung und %s in der Moderne.', ...w));
+  },
+  computertechnik: (A, B, pi) => {
+    const nach = rates(B, pi).coinsToSci, vor = rates(A, pi).coinsToSci;
+    return lehrStatt(nach, vor, T('Münzen bezahlen Wissenschaft %s zu 1 statt %s zu 1.', nach, vor));
+  },
   gentechnik: () => lehrP(T('Je %s Wissenschaft deines Einkommens bringen zusätzlich 1 Nahrung. Und zu Zugbeginn kann Wissenschaft deine Bevölkerung ernähren, 1 zu 1 – Wachstum endet dann nicht mehr bei 0 Nahrung.', GENE_SCI_PER_FOOD)),
   rad: () => lehrP(T('Tippe auf ein Feld zwischen deinen Städten und baue dort für 1 Münze eine Straße. Verbindet eine durchgehende Straße eine Stadt mit deiner Hauptstadt, bringt diese Handelsroute jeden Zug +%s Wissenschaft, Nahrung und Münzen.', TRADE_ROAD_BONUS)),
-  keramik: () => lehrP(T('Jede Stadt kann jetzt einmal mehr je Zug wachsen.')),
-  gilden: (A, B, pi) => lehrP(T('Münzen bezahlen Nahrung jetzt %s zu 1 statt %s zu 1.', rates(B, pi).coinsToFood, rates(A, pi).coinsToFood)),
-  dampfmaschine: () => lehrP(T('Jede Stadt kann jetzt einmal mehr je Zug wachsen – kostenlos.')),
+  keramik: () => lehrP(T('Jede Stadt kann einmal mehr je Zug wachsen.')),
+  gilden: (A, B, pi) => {
+    const nach = rates(B, pi).coinsToFood, vor = rates(A, pi).coinsToFood;
+    return lehrStatt(nach, vor, T('Münzen bezahlen Nahrung %s zu 1 statt %s zu 1.', nach, vor));
+  },
+  dampfmaschine: () => lehrP(T('Jede Stadt kann einmal mehr je Zug wachsen – kostenlos.')),
   eisenbahn: () => lehrP(T('Eisenbahnen baust du wie Straßen, für 2 Münzen (auf einer Straße für 1). Verbindet eine durchgehende Eisenbahn eine Stadt mit deiner Hauptstadt, bringt diese Handelsroute jeden Zug +%s statt +%s Wissenschaft, Nahrung und Münzen.', TRADE_RAIL_BONUS, TRADE_ROAD_BONUS)),
   verbundwerkstoffe: () => lehrP(T('Wachsen kostet keine Münzen mehr, und jede Stadt kann einmal mehr je Zug wachsen.')),
   // Stufe 3: Militär
   taktik: () => lehrP(T('Zum Flankieren brauchst du keine gegenüberliegenden Seiten mehr: Zwei beliebige deiner Armeen neben einer gegnerischen Armee genügen.')),
   eisenverarbeitung: (A, B, pi) => lehrMachtVerlust(A, B, pi),
-  belagerung: () => lehrP(T('Jede deiner Armeen greift Städte jetzt mit %s mehr an.', SIEGE_BONUS)),
-  stadtmauern: () => lehrP(T('Jede deiner Städte verteidigt jetzt mit %s mehr – deine Hauptstadt mit %s.', 5, 5 * CAPITAL_DEFENSE_FACTOR)),
-  burgenbau: () => lehrP(T('In jeder deiner Städte steht jetzt eine unbewegliche Armee: Sie zählt deine Macht zur Verteidigung der Stadt und flankiert gegnerische Armeen neben ihr mit.')),
+  belagerung: () => lehrP(T('Jede deiner Armeen greift Städte mit %s mehr an.', SIEGE_BONUS)),
+  stadtmauern: () => lehrP(T('Jede deiner Städte verteidigt mit %s mehr – deine Hauptstadt mit %s.', 5, 5 * CAPITAL_DEFENSE_FACTOR)),
+  burgenbau: () => lehrP(T('In jeder deiner Städte steht eine unbewegliche Armee: Sie zählt deine Macht zur Verteidigung der Stadt und flankiert gegnerische Armeen neben ihr mit.')),
   stahl: (A, B, pi) => lehrMachtPreis(A, B, pi),
   gewehre: (A, B, pi) => lehrMachtVerlust(A, B, pi),
-  schiesspulver: () => lehrP(T('Deine Armeen haben jetzt eine Kontrollzone: Eine gegnerische Armee, die ein Feld daneben betritt, muss dort für diesen Zug anhalten.')),
-  panzerschiff: (A, B, pi) => lehrP(T('Deine Armeen ziehen jetzt %s statt %s Felder weit – auch auf das und über das Meer.', moveAllowance(B, pi), moveAllowance(A, pi))),
-  dynamit: () => lehrP(T('Deine Armeen greifen Städte jetzt mit doppelter Stärke an.')),
+  schiesspulver: () => lehrP(T('Deine Armeen haben eine Kontrollzone: Eine gegnerische Armee, die ein Feld daneben betritt, muss dort für diesen Zug anhalten.')),
+  panzerschiff: (A, B, pi) => {
+    const nach = moveAllowance(B, pi), vor = moveAllowance(A, pi);
+    return lehrStatt(nach, vor, T('Deine Armeen ziehen %s statt %s Felder weit – auch auf das und über das Meer.', nach, vor));
+  },
+  dynamit: () => lehrP(T('Deine Armeen greifen Städte mit doppelter Stärke an.')),
   panzer: (A, B, pi) => lehrMachtPreis(A, B, pi),
-  maschinengewehr: () => lehrP(T('Deine Städte verteidigen jetzt mit %s mehr je Bevölkerung.', MG_DEFENSE)),
-  luftwaffe: (A, B, pi) => lehrP(T('Deine Armeen ziehen jetzt %s Felder weit und überfliegen alle Hindernisse – auch gegnerische Armeen und Städte; nur anhalten dürfen sie dort nicht.', moveAllowance(B, pi))),
-  raketentechnik: () => lehrP(T('Deine Armeen reichen jetzt zwei Ringe weit: Sie greifen an, verteidigen und flankieren aus bis zu 2 Feldern Entfernung.')),
+  maschinengewehr: () => lehrP(T('Deine Städte verteidigen mit %s mehr je Bevölkerung.', MG_DEFENSE)),
+  luftwaffe: (A, B, pi) => lehrP(T('Deine Armeen ziehen %s Felder weit und überfliegen alle Hindernisse – auch gegnerische Armeen und Städte; nur anhalten dürfen sie dort nicht.', moveAllowance(B, pi))),
+  raketentechnik: () => lehrP(T('Deine Armeen reichen zwei Ringe weit: Sie greifen an, verteidigen und flankieren aus bis zu 2 Feldern Entfernung.')),
   atomwaffen: () => lehrP(T('Einmal je Runde kannst du auf ein beliebiges Feld tippen und einen Atomschlag auslösen: Alle Armeen darauf und ringsum werden zerstört – auch deine.')),
   // Stufe 4: Spezial
-  navigation: () => lehrP(T('Deine Armeen können jetzt übers Meer ziehen (anhalten dürfen sie dort nicht), und neue Städte lassen sich übers Meer erreichen.')),
+  navigation: () => lehrP(T('Deine Armeen können übers Meer ziehen (anhalten dürfen sie dort nicht), und neue Städte lassen sich übers Meer erreichen.')),
   demokratie: (A, B, pi) => lehrArmeeKosten(A, B, pi),
   nationalismus: (A, B, pi) => lehrArmeeKosten(A, B, pi),
   sklaverei: () => lehrP(T('Jede Stadt mit mindestens 2 Bevölkerung kann einmal je Zug 1 Bevölkerung für %s Münzen opfern (Stadt antippen). Mit deiner ersten Technologie der Moderne ist damit Schluss.', SLAVERY_COINS)),
@@ -282,33 +310,59 @@ const LEHR_TECH = {
   kundschafterei: () => lehrP(T('Einmal je Runde kannst du eine Technologie kopieren, die ein anderes Reich hat – %s (unter „Fähigkeiten“).', lehrKopie('kundschafterei'))),
   spionage: () => lehrP(T('Einmal je Runde kannst du eine Technologie kopieren, die ein anderes Reich hat – %s (unter „Fähigkeiten“).', lehrKopie('spionage'))),
   internet: () => lehrP(T('Einmal je Runde kannst du eine Technologie kopieren, die ein anderes Reich hat – %s (unter „Fähigkeiten“).', lehrKopie('internet'))),
-  buerokratie: () => lehrP(T('Deine Hauptstadt bringt jetzt das Doppelte – samt ihrem Umland und den Handelsrouten.')),
-  kartografie: () => lehrP(T('Neue Städte kosten jetzt nichts mehr für die Entfernung zur Hauptstadt.')),
+  buerokratie: () => lehrP(T('Deine Hauptstadt bringt das Doppelte – samt ihrem Umland und den Handelsrouten.')),
+  kartografie: () => lehrP(T('Neue Städte kosten nichts mehr für die Entfernung zur Hauptstadt.')),
   theologie: (A, B, pi) => lehrSchwelle(A, B, pi),
   un: (A, B, pi) => lehrSchwelle(A, B, pi),
   kolonialismus: () => lehrP(T('%s-mal je Runde kannst du ein herrenloses Feld kostenlos beanspruchen (antippen): Es bringt dir dann seinen Ertrag, und dort darfst du auch ohne Weg gründen.', COLONY_CLAIMS)),
   massenmedien: () => lehrP(T('Zu Beginn deines Zugs können Münzen deine Bevölkerung ernähren: 1 Münze ernährt %s. Wachstum endet dann nicht mehr bei 0 Nahrung.', FEED_COIN_RATE)),
-  oekologie: () => lehrP(T('Je 2 Bevölkerung in deinem ganzen Reich bringen jetzt +1 Wissenschaft, Nahrung und Münzen.')),
+  oekologie: () => lehrP(T('Je 2 Bevölkerung in deinem ganzen Reich bringen +1 Wissenschaft, Nahrung und Münzen.')),
+  // mit Weltwundern (nie im Ersten Spiel) und die Singularität
+  wallfahrt: () => lehrP(T('Jedes deiner Weltwunder bringt jeden Zug +%s Wissenschaft, Nahrung und Münzen.', 3)),
+  baukraene: (A, B, pi) => lehrP(T('Weltwunder kosten dich weniger: das nächste %s statt %s Münzen.', wonderCost(B, pi), wonderCost(A, pi))),
+  militaerlogistik: () => lehrP(T('Deine Armeen ziehen je eigenem Weltwunder 1 Feld weiter.')),
+  raumfahrt: () => lehrP(T('Jedes Weltwunder, das du baust, bringt dir eine kostenlose Technologie – aus einem Zeitalter, das in ihrem Feld schon offen ist.')),
+  singularitaet: () => lehrP(T('Erforschbar, sobald du in jedem Feld eine Technologie der Moderne hast. Damit gewinnst du am Ende der laufenden Runde.')),
 };
+/* Die Ertragstechnologien (Kapitel 1 erklärt sie an einem Beispiel): was ein Feld der Geländeart bzw. eine
+   Bevölkerung danach bringt, gerechnet wie das Spiel – mit „statt“, wo es davor schon etwas war. */
+const LEHR_ERTRAG = {
+  G: w => T('Jedes Grasland um deine Städte bringt %s.', w), W: w => T('Jeder Wald um deine Städte bringt %s.', w),
+  B: w => T('Jedes Gebirge um deine Städte bringt %s.', w), F: w => T('Jeder Fluss um deine Städte bringt %s.', w),
+  M: w => T('Jedes Meerfeld um deine Städte bringt %s.', w), pop: w => T('Jede Bevölkerung bringt %s.', w),
+};
+function lehrErtrag(A, B, pi, k) {
+  const on = YIELD_TECHS[k].on, ertrag = S2 => on === 'pop' ? cityPopYield(S2, pi) : tileYield(S2, pi, on);
+  const vor = ertrag(A), nach = ertrag(B), teile = [];
+  nach.forEach((n, i) => {
+    if (n === vor[i]) return;
+    const w = vor[i] > 0 ? T('%s statt %s', n, vor[i]) : String(n);
+    teile.push(i === 0 ? T('%s Wissenschaft', w) : i === 1 ? T('%s Nahrung', w) : n === 1 ? T('%s Münze', w) : T('%s Münzen', w));
+  });
+  return teile.length ? lehrP(LEHR_ERTRAG[on](teile.join(T(' und ')))) : lehrSchon();
+}
+const lehrTechText = (k, A, B, pi) => (LEHR_TECH[k] || lehrErtrag)(A, B, pi, k);
 function lehrMachtVerlust(A, B, pi) {
-  return lehrP(T('Zu Beginn deines Zugs verlierst du jetzt nur noch %s deiner Macht statt %s.', lehrBruch(powerDecay(B.players[pi])), lehrBruch(powerDecay(A.players[pi]))));
+  const nach = powerDecay(B.players[pi]), vor = powerDecay(A.players[pi]);
+  return lehrStatt(nach, vor, T('Zu Beginn deines Zugs verlierst du nur noch %s deiner Macht statt %s.', lehrBruch(nach), lehrBruch(vor)));
 }
 function lehrMachtPreis(A, B, pi) {
-  return lehrP(T('Macht kostet jetzt %s statt %s Münzen.', powerPrice(B, pi), powerPrice(A, pi)));
+  const nach = powerPrice(B, pi), vor = powerPrice(A, pi);
+  return lehrStatt(nach, vor, T('Macht kostet %s statt %s Münzen.', nach, vor));
 }
 function lehrArmeeKosten(A, B, pi) {
-  return lehrP(T('Armeen kosten jetzt %s statt %s Münzen je Armee – deine nächste %s statt %s.',
-    armyCostPer(B.players[pi]), armyCostPer(A.players[pi]), armyCost(B, pi), armyCost(A, pi)));
+  const nach = armyCostPer(B.players[pi]), vor = armyCostPer(A.players[pi]);
+  return lehrStatt(nach, vor, T('Armeen kosten %s statt %s Münzen je Armee – deine nächste %s statt %s.', nach, vor, armyCost(B, pi), armyCost(A, pi)));
 }
 function lehrEroberung(A, B, pi) {
   const n = p => techZahl(p, 'eroberungsVerlust', CONQUEST_LOSS, Math.min);
   const vor = n(A.players[pi]), nach = n(B.players[pi]);
-  return lehrP(nach <= 0 ? T('Eine eroberte Stadt verliert jetzt keine Bevölkerung mehr.')
-    : T('Eine eroberte Stadt verliert jetzt nur %s statt %s Bevölkerung.', nach, vor));
+  return lehrStatt(nach, vor, nach <= 0 ? T('Eine eroberte Stadt verliert keine Bevölkerung mehr.')
+    : T('Eine eroberte Stadt verliert nur %s statt %s Bevölkerung.', nach, vor));
 }
 function lehrSchwelle(A, B, pi) {
-  return lehrP(T('Für den Wirtschaftssieg reicht jetzt mehr als %s der Weltbevölkerung statt %s.',
-    victoryOption(B, B.players[pi]).label, victoryOption(A, A.players[pi]).label));
+  const nach = victoryOption(B, B.players[pi]).label, vor = victoryOption(A, A.players[pi]).label;
+  return lehrStatt(nach, vor, T('Für den Wirtschaftssieg reicht mehr als %s der Weltbevölkerung statt %s.', nach, vor));
 }
 
 /* ------------------------------------------------------------------ Die Popups der Stufen */
@@ -330,7 +384,7 @@ const LEHR_ANFANG = {
   2: () => ({
     id: 'start2', html: lehrP(
       T('Deine Städte können jetzt wachsen: einmal je Zug um 1 Bevölkerung. Jede Bevölkerung bringt 1 Wissenschaft und 1 Münze, isst aber 1 Nahrung.'),
-      T('Neu ist der Wirtschaftssieg: Hast du am Ende einer Runde mehr als %s der Weltbevölkerung, gewinnst du.', victoryOption(S, S.players[lehrIch()]).label),
+      T('Neu ist der Wirtschaftssieg: mehr als %s der Weltbevölkerung, <b>wenn die Runde endet</b> – also nach dem Zug deines Gegners, nicht nach deinem.', victoryOption(S, S.players[lehrIch()]).label),
       T('Im Technologiebogen warten außerdem neue Technologien – entdecke sie und probiere sie aus.')),
   }),
   3: () => {
@@ -355,14 +409,14 @@ function lehrGruenden1() {
   const st = [1, 2, 3, 4].map(n => n * (n + 1) / 2);         // Stadtkosten der 2., 3., 4., 5. Stadt (foundCost)
   return {
     id: 'gruenden1', html: lehrP(
-      T('Die Chips zeigen, was ein Feld bringt: blau Wissenschaft, grün Nahrung, gold Münzen. Eine Stadt bekommt den Ertrag der sechs Felder um sie herum.'),
-      T('Die Zahl ist der Preis einer neuen Stadt dort, in Nahrung: %s für deine zweite Stadt (danach %s, %s, %s …) plus die Schritte von deiner Hauptstadt. Rot: reicht diesen Zug nicht.', ...st)),
+      T('Die Zeichen zeigen, was ein Feld bringt: Glühbirne Wissenschaft, Weizen Nahrung, Münze Münzen. Eine Stadt bekommt den Ertrag der sechs Felder um sie herum.'),
+      T('Die Zahl in der Stadt ist der Preis einer neuen Stadt dort, in Nahrung: %s für deine zweite Stadt (danach %s, %s, %s …) plus die Schritte von deiner Hauptstadt. Rot: reicht diesen Zug nicht.', ...st)),
   };
 }
 function lehrForschung1() {
   return {
     id: 'forschung1', html: lehrP(
-      T('Technologien gehören zu einem Feld – hier %s und %s – und zu einem von vier Zeitaltern. Ob eine Technologie verfügbar ist, entscheidet ein Würfel, sobald ihr Zeitalter offen ist: 50 zu 50 – je Feld und Zeitalter aber mindestens eine. Blasse Kacheln sind (noch) nicht verfügbar.', FIELDS[0], FIELDS[1]),
+      T('Technologien gehören zu einem Feld – hier %s und %s – und zu einem von vier Zeitaltern. Ob eine Technologie verfügbar ist, entscheidet ein Würfel, sobald ihr Zeitalter offen ist: 50 zu 50 – je Feld und Zeitalter aber mindestens eine. Blasse Karten gehören zu einem Zeitalter, das noch zu ist; durchgestrichene sind nicht verfügbar.', FIELDS[0], FIELDS[1]),
       T('Jedes Feld ist eine Leiter: Deine erste Technologie eines Zeitalters öffnet das nächste Zeitalter in diesem Feld.'),
       T('Die Technologien hier steigern Erträge: „%s“ heißt, jeder Wald um deine Städte bringt jetzt 1 Wissenschaft. Für dasselbe Gelände und denselben Ertrag zählt nur die beste.', TECH_BY_KEY.mathematik.e)),
   };
@@ -488,5 +542,5 @@ function lehrBildStrasse(el, bahn, civ) {
   fxStadt(svg, xs[3], y, civ, 1, false, 0.85);
   [xs[1], xs[2]].forEach((x, i) => fxText(fxG(svg, x, y + 36, 'fx-auf', fxSpaeter(i * 160)), 0, 0, (bahn ? 2 : 1) + '🪙', { gr: 12 }));
   const n = '+' + (bahn ? TRADE_RAIL_BONUS : TRADE_ROAD_BONUS);
-  [0, 1, 2].forEach(j => fxChip(fxG(svg, xs[3] + (j - 1) * 20, y - 42, 'fx-spaet', `animation-delay:calc(var(--danach) + ${j * 80}ms)`), 0, 0, j, n, 9));
+  [0, 1, 2].forEach(j => fxChip(fxG(svg, xs[3] + (j - 1) * 23, y - 42, 'fx-spaet', `animation-delay:calc(var(--danach) + ${j * 80}ms)`), 0, 0, j, n, 9));
 }

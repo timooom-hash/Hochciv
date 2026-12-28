@@ -116,19 +116,54 @@ function orphanMarks(g, S2) {
 }
 /* ------------------------------------------------------------------ Kartenansichten (v75)
    Drei Schichten legen sich auf Wunsch über die Karte:
-   · Erträge – je Feld bis zu drei Chips: Wissenschaft blau, Nahrung grün, Münzen gold,
+   · Erträge – je Feld bis zu drei Zeichen (v120, yieldMark): Wissenschaft eine blaue Glühbirne,
+     Nahrung ein grünes Weizenbündel, Münzen eine goldene Münze – mit der Zahl darin,
      Nullen weggelassen. Gerechnet für das Reich am Zug (tileYieldAt), also mit seinen
      Technologien. Stadtfelder bringen selbst nichts und bleiben frei. Seit v87 nur noch im
      Gründungsmodus: der eigene Umschalter „Erträge" zeigte genau dasselbe und ist entfallen
      (an seiner Stelle steht „Fähigkeiten").
-   · Gründungsmodus – auf jedem möglichen Platz die Kosten in Nahrung (rot, wenn sie
-     diesen Zug nicht reichen), unmögliche Felder abgeblendet. Entscheiden tun
+   · Gründungsmodus – auf jedem möglichen Platz die Kosten in Nahrung, im Umriss einer kleinen
+     Stadt (v120; rot, wenn sie diesen Zug nicht reichen), unmögliche Felder abgeblendet. Entscheiden tun
      foundSiteError und foundCost aus engine.js, nicht die Oberfläche.
    · Machtansicht – Ringe um Städte und Armeen: der Anteil in der Farbe des Besitzers ist
      seine Verteidigung bzw. sein Machtwert, die übrigen Anteile die Angreifer bzw.
      Flankierer in ihrer Farbe (powerView). Bewusst ohne Zahl: man sieht, wer überwiegt;
      die Zahlen stehen im Feldblatt.                                                   */
 const YIELD_CHIP = ['#3b6ea5', '#4b8a2c', '#b07a12'];
+/* Die Zeichen der Erträge (v120, Anweisung des Autors – bis v119 drei Kreise, nur an der Farbe zu
+   unterscheiden): Glühbirne, Weizenbündel, Münze. Gezeichnet um die Mitte der Zahl (0/0), Birne und
+   Münze gut 14 breit, das Bündel 16; unter der Form ein heller Saum, damit sie auf jedem Gelände steht.
+   Dieselben Zeichen nehmen die Animationen der Technologien (forschFeld, fxChip – js/ui/forschung.js).
+   Birne: Glas mit Hals und Gewinde. Bündel: Garbe mit fünf Ähren, dunklere Halme, unter der Zahl der Bund. */
+const YIELD_FORM = [
+  { d: 'M-3.1,7.4C-3.1,5.3 -7.1,3.9 -7.1,-.1A7.1,7.1 0 1 1 7.1,-.1C7.1,3.9 3.1,5.3 3.1,7.4ZM-2.7,8.4H2.7V10.2L1.4,11.6H-1.4L-2.7,10.2Z' },
+  {
+    d: 'M-2,5.2C-3,3 -6,1.6 -6.1,-2.6Q0,-4.6 6.1,-2.6C6,1.6 3,3 2,5.2L4.6,10.6Q0,9.4 -4.6,10.6ZM-5.7,-0.6Q-7.2,-0.5 -7.7,-2.1L-7.1,-2.6Q-8.6,-2.4 -9.1,-4L-8.5,-4.5Q-10,-4.4 -10.2,-6.2L-9.9,-6.4L-9.9,-8.2L-8.2,-7.6L-7.9,-7.9Q-6.2,-7.2 -6.8,-5.7L-6.2,-6.2Q-4.8,-5.2 -5.4,-3.8L-4.8,-4.2Q-3.4,-3.3 -4,-1.8ZM-3.5,-2.1Q-5.1,-2.5 -5,-4.1L-4.3,-4.3Q-5.8,-4.7 -5.7,-6.4L-5,-6.6Q-6.5,-7 -6.1,-8.8L-5.7,-8.9L-5.2,-10.6L-3.8,-9.5L-3.4,-9.7Q-2,-8.5 -3,-7.3L-2.3,-7.5Q-1.3,-6.2 -2.3,-5L-1.6,-5.2Q-0.5,-3.9 -1.5,-2.7ZM-1,-2.8Q-2.4,-3.6 -1.8,-5.2L-1,-5.2Q-2.4,-6 -1.8,-7.6L-1,-7.6Q-2.4,-8.4 -1.4,-10L-1,-10L0,-11.4L1,-10L1.4,-10Q2.4,-8.4 1,-7.6L1.8,-7.6Q2.4,-6 1,-5.2L1.8,-5.2Q2.4,-3.6 1,-2.8ZM1.5,-2.7Q0.5,-3.9 1.6,-5.2L2.3,-5Q1.3,-6.2 2.3,-7.5L3,-7.3Q2,-8.5 3.4,-9.7L3.8,-9.5L5.2,-10.6L5.7,-8.9L6.1,-8.8Q6.5,-7 5,-6.6L5.7,-6.4Q5.8,-4.7 4.3,-4.3L5,-4.1Q5.1,-2.5 3.5,-2.1ZM4,-1.8Q3.4,-3.3 4.8,-4.2L5.4,-3.8Q4.8,-5.2 6.2,-6.2L6.8,-5.7Q6.2,-7.2 7.9,-7.9L8.2,-7.6L9.9,-8.2L9.9,-6.4L10.2,-6.2Q10,-4.4 8.5,-4.5L9.1,-4Q8.6,-2.4 7.1,-2.6L7.7,-2.1Q7.2,-0.5 5.7,-0.6Z',
+    halme: 'M-0.9,4.4L-5.6,-2.4M-0.5,4.4L-3,-3.7M0,4.4L0,-4.2M0.5,4.4L3,-3.7M0.9,4.4L5.6,-2.4',
+    bund: 'M-2.8,5.6H2.8', schnitt: 'M-1.2,7.6L-2,10M1.2,7.6L2,10',
+  },
+  { d: 'M-7,0A7,7 0 1 1 7,0A7,7 0 1 1 -7,0Z' },
+];
+const YIELD_SAUM = '#fbf7ec';
+/* Ein Ertragszeichen bei (x, y) in Größe k, mit `txt` darin; `attrs` für die Gruppe. Gibt sie zurück –
+   ihr letztes Kind ist die Zahl. */
+function yieldMark(g, x, y, i, txt, k = 1, attrs) {
+  const m = svgEl('g', Object.assign({ transform: `translate(${x},${y})` + (k === 1 ? '' : ` scale(${k})`), 'pointer-events': 'none' }, attrs));
+  const f = YIELD_FORM[i], lang = String(txt).length > 1;
+  m.appendChild(svgEl('path', { d: f.d, fill: YIELD_SAUM, stroke: YIELD_SAUM, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+  m.appendChild(svgEl('path', { d: f.d, fill: YIELD_CHIP[i] }));
+  if (f.halme) {
+    m.appendChild(svgEl('path', { d: f.halme, stroke: '#35691c', 'stroke-width': 0.7, opacity: 0.75, fill: 'none' }));
+    m.appendChild(svgEl('path', { d: f.bund, stroke: YIELD_SAUM, 'stroke-width': 1.5, 'stroke-linecap': 'round' }));
+    m.appendChild(svgEl('path', { d: f.schnitt, stroke: YIELD_SAUM, 'stroke-width': 0.8, 'stroke-linecap': 'round' }));
+  }
+  const t = svgEl('text', Object.assign({ y: lang ? 3.1 : 3.4, 'text-anchor': 'middle', 'font-size': lang ? 8.4 : 9.8, 'font-weight': 700, fill: '#fff' },
+    f.halme ? { stroke: '#35691c', 'stroke-width': 1.8, 'stroke-linejoin': 'round', 'paint-order': 'stroke' } : null));   // auf den Halmen mit dunklem Rand
+  t.textContent = txt;
+  m.appendChild(t);
+  g.appendChild(m);
+  return m;
+}
 function yieldChips(g, S2, pi) {
   const rows = S2.map.rows;
   for (let r = 0; r < rows.length; r++) for (let c = 0; c < rows[r].length; c++) {
@@ -138,20 +173,14 @@ function yieldChips(g, S2, pi) {
     const list = [0, 1, 2].filter(i => y[i] > 0);
     if (!list.length) continue;
     const [x, yy] = hexCenter(r, c, HEX);
-    list.forEach((i, k) => {
-      const cx = x + (k - (list.length - 1) / 2) * 13.5, cy = yy + 14.5;
-      g.appendChild(svgEl('circle', {
-        cx, cy, r: 6.6, fill: YIELD_CHIP[i], stroke: '#fbf7ec', 'stroke-width': 1.3,
-        'pointer-events': 'none', 'data-yield': i, 'data-rc': r + '/' + c,
-      }));
-      const tx = svgEl('text', {
-        x: cx, y: cy + 3.3, 'text-anchor': 'middle', 'font-size': y[i] > 9 ? 8 : 9.5,
-        'font-weight': 700, fill: '#fff', 'pointer-events': 'none',
-      });
-      tx.textContent = y[i]; g.appendChild(tx);
-    });
+    // drei Zeichen rücken etwas zusammen, damit sie im Feld bleiben
+    const drei = list.length > 2, schritt = drei ? 15.4 : 16.6;
+    list.forEach((i, k) => yieldMark(g, x + (k - (list.length - 1) / 2) * schritt, yy + 10.5, i, y[i], drei ? 0.92 : 1,
+      { 'data-yield': i, 'data-rc': r + '/' + c }));
   }
 }
+// Umriss einer Stadt: links ein Turm mit Giebel, rechts die flache Halle – darin steht der Preis (v120)
+const CITY_OUTLINE = 'M-13,10.5V-4.8L-6.6,-11.6L-.2,-4.8V-2.2H13V10.5Z';
 /* Gründungsmodus: abblenden, was nicht geht; Kosten auf allem, was geht. Alle Felder
    auf einmal – mit der vorgerechneten Wegtabelle (withFoundTable), sonst kostete jedes
    Zeichnen auf der großen Karte gut 50 ms. */
@@ -175,12 +204,13 @@ function foundMarksAll(g, S2, pi) {
        Platz dieselbe Nahrungszahl. Was wirklich abgeht, sagt das Gründungsblatt. */
     const cost = foundCost(S2, pi, r, c), knapp = food < cost;
     const col = knapp ? '#b3321f' : '#2a2721';
-    g.appendChild(svgEl('circle', {
-      cx: x, cy: y - 10, r: 10, fill: '#fbf7ec', stroke: col, 'stroke-width': 1.8,
-      'pointer-events': 'none', 'data-found': knapp ? 'knapp' : 'ja', 'data-rc': r + '/' + c,
+    // im Umriss einer kleinen Stadt (v120, Anweisung des Autors: wie die Stadt bei Catan; bis v119 ein Kreis)
+    g.appendChild(svgEl('path', {
+      d: CITY_OUTLINE, transform: `translate(${x},${y - 13})`, fill: '#fbf7ec', stroke: col, 'stroke-width': 1.9,
+      'stroke-linejoin': 'round', 'pointer-events': 'none', 'data-found': knapp ? 'knapp' : 'ja', 'data-rc': r + '/' + c,
     }));
     const tx = svgEl('text', {
-      x, y: y - 6, 'text-anchor': 'middle', 'font-size': cost > 99 ? 9 : 11.5,
+      x, y: y - (cost > 99 ? 5.3 : 4.6), 'text-anchor': 'middle', 'font-size': cost > 99 ? 9.5 : 12,
       'font-weight': 700, fill: col, 'pointer-events': 'none',
     });
     tx.textContent = cost; g.appendChild(tx);

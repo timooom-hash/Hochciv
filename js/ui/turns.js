@@ -256,6 +256,27 @@ function animMarks(world, S2, s) {
     world.appendChild(t);
   });
 }
+/* Atomschlag auf der Karte (v120, Anweisung des Autors): beim Auslösen dieselbe Animation wie beim Erforschen
+   der Atomwaffen (fxAtom, js/ui/forschung.js) – ein Blitz über dem Feld und seinem Umland, und die Armeen
+   dort (`weg`) vergehen. Der Spielstand ist da schon weiter, das hier liegt nur über der Karte: ein
+   Neuzeichnen räumt es ab, gesperrt ist nichts. Im Takt der Einstellung „Animationen"; bei „Keine" und
+   reduzierter Bewegung nichts (false – dann sagt es eine Meldung). KI und Bots werfen keine. */
+function atomZeigen(r, c, weg) {
+  const world = $('map').querySelector('#world');
+  if (!world || !animAn() || forschStill()) return false;
+  const [x, y] = hexCenter(r, c, HEX), dauer = Math.round(forschDauer() * 0.75);
+  const g = svgEl('g', { class: 'atom', 'pointer-events': 'none', style: `--dauer:${dauer}ms` });
+  weg.forEach(a => {
+    const [ax, ay] = hexCenter(a.r, a.c, HEX), alt = svgEl('g', { class: 'atom-weg' });
+    fxArmee(alt, ax, ay, civOf(S.players[a.owner]));
+    g.appendChild(alt);
+  });
+  // bis über den Ring hinaus: seine Felder reichen gut 2,7 Feldhalbmesser weit
+  g.appendChild(svgEl('circle', { cx: x, cy: y, r: HEX * 3, fill: '#fff6d6', stroke: '#e0b23a', 'stroke-width': 5, class: 'atom-blitz' }));
+  world.appendChild(g);
+  setTimeout(() => g.remove(), dauer + 60);
+  return true;
+}
 /* Zugende mit Resten (v109, Anweisung des Autors): ein Fenster, einmal je Zug – der Vorrat, der am
    Zugende verfiele (beginTurn ersetzt ihn durch das Einkommen), und wofür er noch reicht; offene
    kostenlose Aktionen; die Hinweise aus pendingWarnings. „Zug beenden" beendet, „Zurück" und ✕

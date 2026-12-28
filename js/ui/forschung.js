@@ -63,6 +63,7 @@ let forschLauf = null;
 // Das Popup: Name mit dem Punkt in der Farbe des Reichs, darunter die Bühne. A und B: Stand davor und danach.
 function forschZeigen(pi, k, A, B) {
   forschSchliessen(true);
+  vsWeg();                                // eine Vorschau (v120) macht ihm Platz
   const still = forschStill();
   const box = $('fpop'), t = k === 'singularitaet' ? SINGULARITY : TECH_BY_KEY[k], civ = civOf(B.players[pi]);
   box.querySelector('.fpop-name').innerHTML = `<i style="background:${civ.color}"></i>${esc(t.n)}`;
@@ -83,17 +84,14 @@ function forschZeigen(pi, k, A, B) {
 /* Die Bühne füllen – seit v117 eigens, weil das Tutorial dieselbe Animation in seiner Erklärung zeigt
    (lehrTechPopups, js/ui/lehrgang.js). Den Takt bekommt `box` als CSS-Variablen; `lauf` sammelt Zeitgeber
    und Bildwechsel zum Abbrechen. Zurück: Art und Dauer. */
-function forschBuehne(box, buehne, pi, k, A, B, lauf, still) {
-  const dauer = forschDauer(), civ = civOf(B.players[pi]);
+function forschBuehne(box, buehne, pi, k, A, B, lauf, still, vorschau) {
+  const { dauer, warte, wachsen, danach } = forschTakt(box), civ = civOf(B.players[pi]);
   const a = incomeBreakdown(A, pi).total, b = incomeBreakdown(B, pi).total;
-  const gewinn = [0, 1, 2].map(i => b[i] - a[i]);
-  const art = !YIELD_TECHS[k] ? 'eigen'
+  /* `vorschau` (v120, js/ui/vorschau.js): immer das Feld – es zeigt, was der Text daneben sagt –, und wo es
+     das Reich noch gar nicht gibt (`fremd`: Legephase), keine Summen */
+  const gewinn = [0, 1, 2].map(i => vorschau && vorschau.fremd ? 0 : b[i] - a[i]);
+  const art = !YIELD_TECHS[k] ? 'eigen' : vorschau ? 'feld'
     : FORSCH_ART || (gewinn.every(d => !d) ? 'feld' : Math.random() < 0.5 ? 'balken' : 'feld');
-  // Takt: der Wechsel beginnt nach einem Fünftel, wächst gut ein Drittel lang, danach die Summe
-  const warte = Math.round(dauer * 0.2), wachsen = Math.round(dauer * 0.35), danach = Math.round(dauer * 0.55);
-  box.style.setProperty('--warte', warte + 'ms');
-  box.style.setProperty('--wachsen', wachsen + 'ms');
-  box.style.setProperty('--danach', danach + 'ms');
   lauf.art = art;
   // Was jede Animation bekommt: Reich, Technologie, beide Stände, Einkommen davor und danach, der Takt
   const ctx = { pi, k, A, B, a, b, gewinn, civ, dauer, warte, wachsen, danach, still, lauf };
@@ -102,13 +100,31 @@ function forschBuehne(box, buehne, pi, k, A, B, lauf, still) {
   else FORSCH_ANIM[k](buehne, ctx);
   return { art, dauer };
 }
+// Takt: der Wechsel beginnt nach einem Fünftel, wächst gut ein Drittel lang, danach die Summe
+function forschTakt(box) {
+  const dauer = forschDauer(), t = { warte: Math.round(dauer * 0.2), wachsen: Math.round(dauer * 0.35), danach: Math.round(dauer * 0.55) };
+  for (const n of Object.keys(t)) box.style.setProperty('--' + n, t[n] + 'ms');
+  return Object.assign(t, { dauer });
+}
+// Etwas erst tun, wenn kein Popup mehr offen ist (v120: ein neues Zeitalter im Bogen aufdecken) – weder dieses
+// noch eine Erklärung des Ersten Spiels (lehrOk); ist keins offen, gleich
+let forschWarten = [];
+function forschDanach(fn) {
+  forschWarten.push(fn);
+  forschFrei();
+}
+function forschFrei() {
+  if (forschLauf || (ui.lehr && ui.lehr.offen)) return;
+  const liste = forschWarten; forschWarten = [];
+  liste.forEach(fn => fn());
+}
 function forschSchliessen(sofort) {
   const lauf = forschLauf, box = typeof document !== 'undefined' && $('fpop');
   if (lauf) { lauf.aus = true; lauf.timer.forEach(clearTimeout); cancelAnimationFrame(lauf.raf); forschLauf = null; }
   if (!box || box.hidden) return;
-  if (sofort) { box.hidden = true; box.classList.remove('los', 'zu'); return; }
+  if (sofort) { box.hidden = true; box.classList.remove('los', 'zu'); return forschFrei(); }
   box.classList.add('zu');
-  setTimeout(() => { if (!forschLauf) { box.hidden = true; box.classList.remove('los', 'zu'); } }, 180);
+  setTimeout(() => { if (!forschLauf) { box.hidden = true; box.classList.remove('los', 'zu'); forschFrei(); } }, 180);
 }
 const forschStill = () => typeof window !== 'undefined' && !!window.matchMedia &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -147,7 +163,7 @@ function forschBalken(buehne, { a, b, lauf, warte, wachsen, still }) {
 }
 
 /* Feld: ein Feld der Geländeart, die die Technologie verbessert, in den Farben der Karte und mit
-   ihren Chips (Wissenschaft blau, Nahrung grün, Münzen gold; Nullen weggelassen). Bei 'pop' statt des
+   ihren Ertragszeichen (yieldMark, seit v120 Glühbirne, Weizenbündel, Münze; Nullen weggelassen). Bei 'pop' statt des
    Geländes eine Stadtscheibe in der Farbe des Reichs mit 1 – die Chips sind dann der Ertrag je
    Bevölkerung. Gerechnet wie das Spiel (tileYield, cityPopYield): mit Fähigkeiten und Wundern. Die
    Chips stehen gleich dort, wo sie danach stehen – ein neuer springt in seine Lücke. Darunter, was
@@ -173,13 +189,10 @@ function forschFeld(buehne, { A, B, pi, k, gewinn, lauf, warte, still }) {
   }
   const liste = [0, 1, 2].filter(i => yb[i] > 0 || ya[i] > 0);
   liste.forEach((i, j) => {
-    const x = (j - (liste.length - 1) / 2) * 16, neu = ya[i] !== yb[i];
-    const g = svgEl('g', { class: 'ff-chip' + (neu ? ' neu' : '') + (ya[i] > 0 ? '' : ' auf'), transform: `translate(${x},14.5)`, 'data-y': i });
+    const x = (j - (liste.length - 1) / 2) * 17, neu = ya[i] !== yb[i];
+    const g = svgEl('g', { class: 'ff-chip' + (neu ? ' neu' : '') + (ya[i] > 0 ? '' : ' auf'), transform: `translate(${x},13)`, 'data-y': i });
     const innen = svgEl('g', { class: 'ff-in' });
-    innen.appendChild(svgEl('circle', { r: 7.4, fill: YIELD_CHIP[i], stroke: '#fbf7ec', 'stroke-width': 1.3 }));
-    const zahl = svgEl('text', { y: 3.7, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: '#fff' });
-    zahl.textContent = still || ya[i] <= 0 ? yb[i] : ya[i];
-    innen.appendChild(zahl);
+    const zahl = yieldMark(innen, 0, 0, i, still || ya[i] <= 0 ? yb[i] : ya[i]).lastChild;
     g.appendChild(innen);
     svg.appendChild(g);
     if (neu && !still && ya[i] > 0) lauf.timer.push(setTimeout(() => { zahl.textContent = yb[i]; }, warte));
@@ -259,16 +272,8 @@ function fxArmee(p, x, y, civ, gr = 25) {
   p.appendChild(g);
   return g;
 }
-// Ertragschip wie im Gründungsmodus
-function fxChip(p, x, y, i, txt, r = 9) {
-  const g = svgEl('g', { transform: `translate(${x},${y})` });
-  g.appendChild(svgEl('circle', { r, fill: YIELD_CHIP[i], stroke: '#fbf7ec', 'stroke-width': 1.4 }));
-  const t = svgEl('text', { y: r * 0.38, 'text-anchor': 'middle', 'font-size': r * (String(txt).length > 2 ? 0.95 : 1.15), 'font-weight': 700, fill: '#fff' });
-  t.textContent = txt;
-  g.appendChild(t);
-  p.appendChild(g);
-  return g;
-}
+// Ertragszeichen wie im Gründungsmodus (yieldMark), etwa `r` im Halbmesser
+const fxChip = (p, x, y, i, txt, r = 9) => yieldMark(p, x, y, i, txt, r / 8);
 // Weltwunder: die Raute wie unter einer Stadt
 function fxWunder(p, x, y, s = 2) {
   const g = svgEl('g', { transform: `translate(${x},${y}) scale(${s})` });
@@ -418,8 +423,9 @@ function fxBilliger(buehne, ctx) {
    (discountFactor, methodDiscount). */
 function fxMethode(buehne, ctx) {
   const svg = fxBuehne(buehne), f = discountFactor(ctx.B), r = methodDiscount(ctx.B);
-  for (let a = 0; a < 5; a++) {
-    const x = 32 + a * 44;
+  const n = forschungssiegAn(ctx.B) ? 5 : 4;                // in Kapitel 2 und 3 keine Singularität (v120)
+  for (let a = 0; a < n; a++) {
+    const x = 120 + (a - (n - 1) / 2) * 44;
     fxKarte(svg, x, 38, a < 4 ? { punkte: a + 1 } : { stern: true });
     fxText(fxG(svg, x, 86, 'fx-auf', fxSpaeter(a * 110)), 0, 0, '−' + f * r[a], { gr: 16, farbe: FX_GRUEN });
   }
@@ -561,7 +567,7 @@ function fxStrasse(buehne, ctx) {
   fxStadt(svg, xs[0], y, civ, 2, true, 0.8);
   fxStadt(svg, xs[4], y, civ, 2, false, 0.8);
   const n = '+' + (bahn ? TRADE_RAIL_BONUS : TRADE_ROAD_BONUS);
-  for (const x of [xs[0], xs[4]]) [0, 1, 2].forEach((i, j) => fxChip(fxG(svg, x + (j - 1) * 19, 28, 'fx-spaet', `animation-delay:calc(var(--danach) + ${j * 60}ms)`), 0, 0, i, n, 8.5));
+  for (const x of [xs[0], xs[4]]) [0, 1, 2].forEach((i, j) => fxChip(fxG(svg, x + (j - 1) * 22, 28, 'fx-spaet', `animation-delay:calc(var(--danach) + ${j * 60}ms)`), 0, 0, i, n, 8.5));
 }
 // Kopieren: eine Technologie eines anderen Reichs, die Kopie gleitet herüber; der Preis darunter
 function fxKopieren(buehne, ctx) {
@@ -627,13 +633,13 @@ function fxTaktik(buehne, ctx) {
   fxArmee(svg, x1, y1, civ, 22);
   fxArmee(svg, x2, y2, civ, 22);
 }
-// Sklaverei: eine Bevölkerung weniger, dafür Münzen
+// Sklaverei: eine Bevölkerung weniger, dafür Münzen – an einer Stadt mit mindestens 2, kleinere können nicht opfern (v120)
 function fxSklaverei(buehne, ctx) {
   const { B, pi, civ } = ctx, ct = fxStadtVon(B, pi);
   if (!ct) return fxGenerisch(buehne, ctx);
-  const svg = fxBuehne(buehne), x = 84, y = 56;
-  const st = fxStadt(svg, x, y, civ, ct.pop, ct.cap, 1.3);
-  fxZaehlen(ctx, st.zahl, ct.pop, Math.max(1, ct.pop - 1));
+  const svg = fxBuehne(buehne), x = 84, y = 56, pop = Math.max(2, ct.pop);
+  const st = fxStadt(svg, x, y, civ, pop, ct.cap, 1.3);
+  fxZaehlen(ctx, st.zahl, pop, pop - 1);
   fxText(fxG(svg, x + 30, y - 24, 'fx-auf'), 0, 0, '−1', { gr: 16, farbe: FX_ROT });
   fxText(fxG(svg, 176, 62, 'fx-gleit', '--dy:16px;animation-delay:var(--danach)'), 0, 0, '+' + SLAVERY_COINS + '🪙', { gr: 22, farbe: '#b07a12' });
 }

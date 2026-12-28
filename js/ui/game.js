@@ -87,7 +87,7 @@ function hudStand() {
   return kopf;
 }
 /* Gründungsmodus an/aus (v75). Stadtgründung ist eine eigene Aktion der Leiste: an, zeigt
-   die Karte Erträge und Kosten; ein Tipp auf ein Feld öffnet das Gründungsblatt. */
+   die Karte Erträge und Kosten; ein Tipp auf ein Feld öffnet sein Blatt (openTile). */
 function toggleFoundMode() {
   if (!S || S.over || isAuto(P(S))) return;
   // Venedig gründet nicht (v111) – statt eines Gründungsmodus ohne ein einziges Feld der Grund
@@ -131,6 +131,7 @@ function tapHex(r, c) {
   if (ui.anim) return endAnim();        // … ebenso den Rest eines KI- oder Bot-Zugs (v94)
   if (ui.combat) return endCombat();    // ein Tipp auf die Karte überspringt das Nachspiel (v90)
   if (S.over || isAuto(P(S))) return;
+  if (futterZwang()) return foodSheet();      // erst versorgen (v120)
   ui.powerView = false;                 // ein Feld antippen beendet die Machtansicht
   if (ui.army) {
     const army = ui.army;
@@ -143,7 +144,7 @@ function tapHex(r, c) {
     }
   }
   ui.sel = [r, c]; redraw();
-  if (ui.mode === 'found') foundSheet(r, c); else openTile(r, c);
+  openTile(r, c);                       // seit v120 dasselbe Blatt im Gründungsmodus und ohne ihn
 }
 function mp(a) { return T('Bewegung %s', LANG === 'de' ? String(a.mp).replace('.', ',') : String(a.mp)); }
 const Y_ICON = ['🔬', '🌾', '🪙'];
@@ -180,45 +181,24 @@ function paidText(cost, paid, alt) {
 }
 const fmtGain = g => [g.sci, g.food, g.coins]
   .map((n, i) => (n > 0 ? '+' : '') + n + Y_ICON[i]).join(' ');
-/* Was eine Stadt auf diesem Feld dem Reich einbrächte – nur dort, wo der Platz taugt
-   (foundSiteError). Fehlt bloß die Nahrung, steht der Ertrag trotzdem da: gerade dann
-   will man wissen, ob sich das Sparen lohnt. Wo gar nicht gegründet werden kann, wäre
-   die Zahl eine Antwort auf eine Frage, die sich nicht stellt.
-   Der Wert kommt aus settleGain: Umland, Fähigkeiten, Wunder und der eine mitessende
-   Bevölkerungspunkt sind darin verrechnet, überlappendes Umland zählt nicht doppelt. */
-function settleFact(r, c) {
-  const pi = S.cur;
-  if (foundSiteError(S, pi, r, c)) return '';
-  const g = settleGain(S, pi, r, c);
-  return `<div class="tile-facts">
-    <span class="fact"><span class="fact-k">${T('Ertrag beim Siedeln')}</span>
-      <span class="fact-v">${fmtGain(g)}</span></span></div>`;
-}
-/* Gründungsblatt (v75): im Gründungsmodus öffnet ein Feld dieses Blatt statt des
-   Feldblatts – Kosten, Ertrag beim Siedeln und der Knopf „Hier gründen". Geht es nicht,
-   steht der Grund am gesperrten Knopf. Nach dem Gründen endet der Modus. */
-function foundSheet(r, c) {
-  const pi = S.cur, t = terrainAt(S, r, c);
-  if (!t || isOff(t)) return closeSheet();
-  const cost = foundCost(S, pi, r, c), err = canFound(S, pi, r, c);
-  const id = 'hier' + Math.random().toString(36).slice(2, 6);
-  sheet(`<h3>${T('Stadt gründen')} · ${TERRAIN[t].name}</h3>
-    <p class="sub">${T('Feld %s/%s · Ertrag', r, c)} ${fmtY(tileYieldAt(S, pi, r, c))}</p>` +
-    settleFact(r, c) +
-    `<button class="opt" id="${id}" data-label="Hier gründen" ${err ? 'disabled' : ''}>` +
-    `<span>${T('Hier gründen')}<small>${err || T('Grundkosten + Distanz zur Hauptstadt (über passierbare Felder)')}</small></span>` +
-    `<span class="cost">${cost === Infinity ? '—' : costText({ food: cost }, cost + '🌾')}</span></button>`);
-  $(id).onclick = () => {
-    const e = foundCity(S, pi, r, c);
-    if (e) return toast(e);
-    ui.mode = null;
-    closeSheet(); redraw();
-  };
+/* Das Blatt eines freien Felds (v120, Anweisung des Autors) – dasselbe, ob im Gründungsmodus angetippt
+   oder nicht; bis v119 waren es zwei. Oben das Gelände, darunter was eine Stadt hier dem Reich einbrächte
+   (settleGain: Umland, Fähigkeiten, Wunder und der eine mitessende Bevölkerungspunkt sind darin verrechnet,
+   überlappendes Umland zählt nicht doppelt), dann der Knopf: nur „Stadt gründen" und der Preis. Reicht die
+   Nahrung nicht, ist er gesperrt und der Preis rot; der Ertrag steht trotzdem da – gerade dann will man
+   wissen, ob sich das Sparen lohnt. Taugt der Platz nicht (foundSiteError), steht statt des Ertrags der
+   Grund. Darunter, was hier sonst geht (openTile): beanspruchen, Atomschlag, Straße. Der Ertrag des Felds
+   selbst steht nur noch als Zeichen auf der Karte des Gründungsmodus. */
+function siedelKopf(r, c) {
+  const pi = S.cur, err = foundSiteError(S, pi, r, c);
+  return `<h3>${TERRAIN[terrainAt(S, r, c)].name}<small class="ort">${r}/${c}</small></h3>` +
+    (isVenice(P(S)) ? '' : err ? `<p class="sub">${err}</p>`
+      : `<p class="gewinn">${fmtGain(settleGain(S, pi, r, c))}</p>`);
 }
 function openTile(r, c) {
   const pi = S.cur, p = P(S);
   const t = terrainAt(S, r, c);
-  if (!t) return closeSheet();
+  if (!t || isOff(t)) return closeSheet();
   const city = cityAt(S, r, c), army = armyAt(S, r, c);
   const rows = [], handlers = [];
   /* Der erste Parameter ist der **deutsche** Text: er wird hier übersetzt und zusätzlich
@@ -239,13 +219,7 @@ function openTile(r, c) {
     if (e) toast(e); else redraw();
     openTile(r, c);
   };
-  // Gegründet wird seit v75 über „Stadt gründen" in der Leiste, nicht mehr hier. Taugt
-  // das Feld als Platz, sagt ein Satz, wo es langgeht.
-  let head = `<h3>${TERRAIN[t].name}</h3><p class="sub">${T('Feld %s/%s · Ertrag', r, c)} `
-    + fmtY(tileYieldAt(S, pi, r, c)) + '</p>' +
-    (!city && !army && !foundSiteError(S, pi, r, c)
-      ? `<p class="sub">${T('Hier ließe sich eine Stadt gründen – über „Stadt gründen" in der Leiste.')}</p>` : '');
-
+  let head = '';
   if (city) {
     const owner = civOf(S.players[city.owner]);
     const wl = (S.wonders || []).filter(w => w.cityId === city.id);
@@ -293,7 +267,7 @@ function openTile(r, c) {
          („muss die Stadt noch verlassen"), nicht mehr, was der Knopf tut. */
       if (army && army.owner === pi)
         btn('Armee bewegen', army.born === S.round ? T('muss die Stadt noch verlassen') : '', mp(army),
-          () => { ui.army = army; closeSheet(); redraw(); toast(T('Zielfeld antippen')); }, army.mp <= 0);
+          () => armeeWaehlen(army), army.mp <= 0);
     } else if (militaerAn(S)) {                       // ohne Armeen (Erstes Spiel, v117) kein Angriff
       const atk = attackersOn(S, pi, city);           // die Armeen selbst: Legion (v111) je Armee
       const sk = S.sieges[pi + '|' + city.id] || 0;
@@ -305,8 +279,20 @@ function openTile(r, c) {
     head = `<h3>${T('Armee')} · ${owner.n}</h3><p class="sub">${T('Angriffswert %s', armyPower(S, army))} · ${mp(army)}</p>`;
     if (army.owner === pi)
       btn('Armee bewegen', army.halted ? T('Kontrollzone – hält bis zum nächsten Zug') : '', '',
-        () => { ui.army = army; closeSheet(); redraw(); toast(T('Zielfeld antippen')); }, army.mp <= 0);
+        () => armeeWaehlen(army), army.mp <= 0);
   } else {
+    head = siedelKopf(r, c);
+    // Venedig gründet nie (v111) – dort steht der Knopf gar nicht erst
+    if (!isVenice(p)) {
+      const cost = foundCost(S, pi, r, c), platz = !foundSiteError(S, pi, r, c), err = canFound(S, pi, r, c);
+      btn('Stadt gründen', '', !platz || cost === Infinity ? '—' : err ? `<span class="knapp">${cost}🌾</span>` : costText({ food: cost }, cost + '🌾'),
+        () => {
+          const e = foundCity(S, pi, r, c);
+          if (e) return toast(e);
+          ui.mode = null;
+          closeSheet(); redraw();
+        }, !!err);
+    }
     /* Kolonialismus (v103): kostenlos, COLONY_CLAIMS-mal je Runde. Rechts stehen statt eines
        Preises die Ansprüche dieser Runde als Punkte (gefüllt = offen); sind sie verbraucht, ist
        der Knopf gesperrt und alle Punkte leer – ein Satz dazu wäre doppelt. */
@@ -326,8 +312,11 @@ function openTile(r, c) {
         : p.nuked ? T('diese Runde schon eingesetzt')
           : T('zerstört alle Armeen hier und ringsum, auch eigene'), '☢︎',
       () => {
-        toast(nuke(S, S.cur, r, c) || T('Atomschlag ausgeführt'));
-        redraw(); openTile(r, c);
+        const weg = S.armies.filter(a => hexDistance(a.r, a.c, r, c) <= 1);     // was gleich fort ist
+        const e = nuke(S, S.cur, r, c);
+        if (e) return toast(e);
+        closeSheet(); redraw();                    // die Karte frei für den Blitz (v120)
+        if (!atomZeigen(r, c, weg)) toast(T('Atomschlag ausgeführt'));
       }, p.nuked || banned);
   }
   // Die Stufen kommen aus roadTargets, nicht aus einer eigenen Rechnung – sonst weicht
@@ -352,6 +341,11 @@ function openTile(r, c) {
   sheet(head + rows.join(''));
   handlers.forEach(([id, fn]) => { const el = $(id); if (el) el.onclick = fn; });
   if (city && city.owner === pi) lehrPruefen('wachstum');   // Erstes Spiel (v117): Stufe 2, das eigene Stadtblatt
+}
+// Eine eigene Armee anwählen: das nächste Feld ist ihr Ziel – ein offener Gründungsmodus endet damit (v120)
+function armeeWaehlen(army) {
+  ui.army = army; ui.mode = null;
+  closeSheet(); redraw(); toast(T('Zielfeld antippen'));
 }
 function doRoad(r, c, ziel) {
   // Die Zielstufe kommt vom Knopf. Der Preis wird von buildRoad frisch bestimmt –

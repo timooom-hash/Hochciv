@@ -71,9 +71,8 @@ function worldModal() {
       const pool = poolOf(S, lvl);
       if (!pool.length) continue;
       h += `<p class="sub" style="margin-top:10px">${T('Verfügbar, Stufe %s', lvl)}</p>`;
-      h += pool.map(k => `<div class="tech ${wonderLevelOk(S, pi, lvl) ? 'avail' : 'locked'}">
-        <span class="c">${WONDER_BY_KEY[k].lvl}</span><b>${WONDER_BY_KEY[k].n}</b>
-        <span class="eff">${WONDER_BY_KEY[k].e}</span></div>`).join('');
+      h += '<div class="karten">' + pool.map(k => WONDER_BY_KEY[k]).map(w =>
+        `<div class="tech ${wonderLevelOk(S, pi, lvl) ? 'avail' : 'locked'}">${karteInnen(w.n, w.lvl, w.e)}</div>`).join('') + '</div>';
     }
     const others = S.players.map((pl, i) => i).filter(i => i !== pi && wondersOf(S, i).length);
     if (others.length) {
@@ -107,6 +106,7 @@ function wonderSheet(city) {
     if (e) return toast(e);
     redraw();
     if (S.over) { closeSheet(); return gameOver(); }
+    if (futterZuerst()) return;                // v120
     if (freePick(P(S))) return freePickModal();
     openTile(city.r, city.c);
   });
@@ -115,9 +115,21 @@ function wonderSheet(city) {
    und – mit Gentechnik/Massenmedien – wie viel davon aus Wissenschaft oder Münzen
    bestritten wird. Voreingestellt ist die Deckung aus Nahrung, also gar keine
    Verschiebung; jede Änderung lässt sich zurücknehmen.
-   Kein Umtausch: gedeckt wird höchstens, was die Bevölkerung tatsächlich isst. */
+   Kein Umtausch: gedeckt wird höchstens, was die Bevölkerung tatsächlich isst.
+   Fehlt Nahrung und lässt sie sich decken (mustFeed, v120, Anweisung des Autors), geht zuerst nur das:
+   das Blatt bleibt offen – ohne ✕, die Leiste gesperrt, ein Tipp auf die Karte führt hierher zurück –,
+   bis das Defizit gedeckt oder nichts mehr einzusetzen ist. Hervorgehoben ist, was das Fehlende auf einmal
+   deckt; reicht keine Quelle allein, je Quelle alles, was sie hergibt. Auf dem Analysebrett kein Zwang im
+   Blatt: dort lehnt die Regelmaschine die übrigen Aktionen nur ab. */
+const futterZwang = () => !!(S && !S.over && !anAktiv() && !isAuto(P(S)) && mustFeed(S, S.cur));
+// Nach einer Aktion, die das Füttern erst gebracht hat (eine Technologie mitten im Zug): true = Blatt gezeigt
+function futterZuerst() {
+  if (!futterZwang()) return false;
+  closeModal(); foodSheet();
+  return true;
+}
 function foodSheet() {
-  const pi = S.cur, p = ensureFoodState(S, pi);
+  const pi = S.cur, p = ensureFoodState(S, pi), zwang = futterZwang();
   const isst = p.popFood || 0, gedeckt = p.popCovered || 0;
   const land = (p.foodRaw || 0) + isst;              // Produktion ohne die Bevölkerung
   const offen = Math.max(0, isst - gedeckt);
@@ -134,7 +146,8 @@ function foodSheet() {
         p.popCoveredBy && p.popCoveredBy.coins ? T('Münzen') : ''].filter(Boolean).join(' ' + T('und') + ' ')),
         gedeckt, 'plus') : ''}
       ${zeile(T('Bleibt nutzbar'), p.res.food, 'sum')}
-      ${p.foodDeficit ? `<p class="hint warn-t">${T('Ungedeckt: %s 🌾 – die Nahrung bleibt bei 0, die Bevölkerung nimmt keinen Schaden.', p.foodDeficit)}</p>` : ''}
+      ${p.foodDeficit ? `<p class="hint warn-t">${zwang ? T('Es fehlen %s 🌾 – erst decken.', p.foodDeficit)
+        : T('Ungedeckt: %s 🌾 – die Nahrung bleibt bei 0, die Bevölkerung nimmt keinen Schaden.', p.foodDeficit)}</p>` : ''}
     </div>`;
 
   if (!src.length) {
@@ -142,6 +155,7 @@ function foodSheet() {
     if (!lehrRegel(S)) h += T('<p class="hint">Mit <b>Gentechnik</b> oder <b>Massenmedien</b> ließe sich ein Teil davon aus Wissenschaft oder Münzen bestreiten.</p>');
     sheet(h); return;
   }
+  const allein = src.some(x => p.res[x.kind] * x.rate >= p.foodDeficit);      // deckt eine Quelle das Defizit für sich?
   h += T('<p class="sub" style="margin-top:10px">Aus anderen Quellen bestreiten – höchstens %s, also nur die tatsächlichen Kosten.</p>', isst);
   src.forEach(x => {
     const have = p.res[x.kind];
@@ -150,7 +164,9 @@ function foodSheet() {
        ohnehin nicht zu. Die letzte Einheit darf dabei teilweise verfallen, deshalb
        steht auf dem Knopf, was sie WIRKLICH deckt, nicht Anzahl × Kurs. */
     const noetig = Math.min(have, Math.ceil(offen / x.rate));
-    const steps = [...new Set([1, noetig])].filter(n => n > 0 && n <= noetig).sort((a, c) => a - c);
+    // dazu, was genau das Defizit deckt (v120) – solange es zu decken ist, der hervorgehobene Knopf
+    const fehlt = zwang ? Math.min(have, Math.ceil(p.foodDeficit / x.rate)) : 0;
+    const steps = [...new Set([1, fehlt, noetig])].filter(n => n > 0 && n <= noetig).sort((a, c) => a - c);
     const deckung = n => Math.min(n * x.rate, offen);
     const gesetzt = (p.popSpent && p.popSpent[x.kind]) || 0;
     h += `<p class="sub" style="margin-top:8px">${T('%s: %s übrig', x.n, have)}${
@@ -158,8 +174,10 @@ function foodSheet() {
       gesetzt ? ' · ' + T('%s eingesetzt', gesetzt) : ''}</p>`;
     if (!steps.length && !gesetzt) { h += `<p class="hint">${T('Nichts einzusetzen.')}</p>`; return; }
     steps.forEach(n => {
-      h += `<button class="opt" data-k="${x.kind}" data-n="${n}"><span>${T('%s %s einsetzen', n, x.n)}${
-        deckung(n) === offen ? `<small>${T('deckt alles, was die Bevölkerung isst')}</small>` : ''}</span>
+      const genug = zwang && n === fehlt && deckung(n) >= p.foodDeficit;
+      const sub = deckung(n) === offen ? T('deckt alles, was die Bevölkerung isst') : genug ? T('deckt, was fehlt') : '';
+      h += `<button class="opt${genug || (n === fehlt && !allein) ? ' vorn' : ''}" data-k="${x.kind}" data-n="${n}"><span>${T('%s %s einsetzen', n, x.n)}${
+        sub ? `<small>${sub}</small>` : ''}</span>
         <span class="cost">+${deckung(n)}🌾</span></button>`;
     });
     if (gesetzt)
@@ -167,7 +185,7 @@ function foodSheet() {
         <span>${T('%s %s zurücknehmen', gesetzt, x.n)}</span>
         <span class="cost">−${(p.popCoveredBy && p.popCoveredBy[x.kind]) || 0}🌾</span></button>`;
   });
-  sheet(h);
+  sheet(h, { zwang });
   $('sheet-body').querySelectorAll('[data-k]').forEach(b2 => b2.onclick = () => {
     const e = coverPop(S, S.cur, b2.dataset.k, +b2.dataset.n);
     if (e) return toast(e);
@@ -192,14 +210,14 @@ function freePickModal() {
   if (!list.length) { closeModal(); return; }
   const h = `<p class="sub">${pick ? T('Noch %s kostenlose Technologie(n).', pick.n) :
     T('Eine beliebige Technologie desselben Feldes aus einem früheren Zeitalter, kostenlos.')}</p>` +
-    list.map(t => `<button class="tech avail" data-free="${t.k}">
-      <span class="c">${T('gratis')}</span><b>${t.n}</b><span class="eff">${techEffect(t, S)}</span></button>`).join('');
+    '<div class="karten">' + list.map(t => techKarte(t.k, 'avail afford', T('gratis'), t.n, techEffect(t, S), '', `data-free="${t.k}"`)).join('') + '</div>';
   modal(title, h);
   $('ov-body').querySelectorAll('[data-free]').forEach(b => b.onclick = () => {
     const e = mitForschung(S.cur, () => pick ? useFreePick(S, S.cur, b.dataset.free) : useBackPick(S, S.cur, b.dataset.free));
     if (e) return toast(e);
     redraw();
     if (S.over) { closeModal(); return gameOver(); }
+    if (futterZuerst()) return;                // v120
     if (freePick(P(S)) || backPickOptions(S, S.cur).length) freePickModal();
     else closeModal();
   });
@@ -217,6 +235,7 @@ function humanTurnStart() {
   redraw();
   const p = P(S);
   if (S.over) return gameOver();
+  bogenMerken(S.cur);                   // welche Zeitalter der Bogen schon zeigt (v120, bogenAufdecken)
   /* Wer am Zug ist, sagt die Kopfzeile, das Ereignis der Runde steht neben ihr (v102). Bis v101
      kam dazu ein Hinweis „… ist am Zug", der über offenen Blättern lag. Sitzen mehrere
      Menschen am Gerät, pulsiert beim Wechsel einmal das Zeichen des Reichs. */

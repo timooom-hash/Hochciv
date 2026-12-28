@@ -7,45 +7,79 @@
 /* Der Technologiebogen selbst: vier Felder × vier Zeitalter und darunter die
    Singularität. Zweimal gebraucht – im Spiel mit Knöpfen (techModal) und in der
    Legephase als reine Ansicht (placeTechView). `opts.plain` lässt die Kostenampel
-   (bezahlbar / zu teuer) weg und macht jede Kachel unantastbar: vor dem ersten Zug gibt
-   es noch nichts zu kaufen, und eine Kachel, die sich drücken ließe, aber nichts tut,
-   wäre schlimmer als gar keine. */
+   (bezahlbar / zu teuer) weg und macht jede Karte unantastbar: vor dem ersten Zug gibt
+   es noch nichts zu kaufen, und eine Karte, die sich drücken ließe, aber nichts tut,
+   wäre schlimmer als gar keine.
+   Seit v120 (Anweisung des Autors) sind die Technologien Karten, alle gleich groß:
+   EIN Raster für alle Zeitalter, jede Zeile gleich hoch (1fr – die höchste Karte gibt das Maß vor). Die
+   Zeile kommt aus den Kosten: gleich teure Technologien liegen nebeneinander, wo ein Feld zu diesem Preis
+   keine hat, bleibt die Lücke. Nur eine Zeile, zu der es in keinem Feld etwas gibt, entfällt (Erstes
+   Spiel, Kapitel 1). Der Preis einer Karte hat fünf Stufen je Zeitalter – im Marathon das Vielfache
+   davon, im alten Techtree die alten Kosten.
+   Zustände: erforscht · erforschbar, bezahlbar · erforschbar, zu teuer · nicht verfügbar. Davon seit v120
+   zwei: das Zeitalter ist noch zu (blasse Karte), oder es ist ausgewürfelt und diese kam nicht (`aus`,
+   durchgestrichen) – genau das zeigt das Aufdecken eines neuen Zeitalters (bogenAufdecken). */
+const techStufe = (S, t) => (S && S.oldTree && OLD_TECH_COSTS[t.k] != null ? OLD_TECH_COSTS[t.k] : t.c) - 5 * t.age;
+const techZustand = (S, p, t, can, plain) => has(p, t.k) ? 'owned'
+  : p.avail[t.k] ? (plain ? 'avail' : can ? 'avail afford' : 'avail costly')
+    : 'locked' + (ageRolled(p, t.f, t.age) ? ' aus' : '');
+// Was auf einer Karte steht: Name, in der Ecke Preis oder Stufe, darunter der Text – Technologien wie Weltwunder
+const karteInnen = (name, ecke, text) =>
+  `<span class="kopf"><b>${name}</b>${ecke === '' ? '' : `<span class="c">${ecke}</span>`}</span><span class="eff">${text}</span>`;
+/* Eine Karte. Der Rahmen darum (`.tk`, data-tk) nimmt Zeigen und Halten für die Vorschau an
+   (js/ui/vorschau.js) – ein gesperrter Knopf selbst meldet beides nicht überall. */
+function techKarte(k, state, kosten, name, eff, marken, knopf, stil) {
+  return `<div class="tk" data-tk="${k}"${stil ? ` style="${stil}"` : ''}><button class="tech ${state}" ${knopf || 'disabled'}>` +
+    karteInnen(name, kosten, eff) + (marken || '') + '</button></div>';
+}
 function techBoardHTML(S, pi, opts) {
   const plain = !!(opts || {}).plain, p = S.players[pi];
   // Erstes Spiel (v117): in Stufe 1 und 2 zwei, in Stufe 3 drei Felder (felderVon)
-  const felder = felderVon(S);
-  let grid = `<div class="techgrid${felder.length === 2 ? ' zwei' : felder.length === 3 ? ' drei' : ''}">`;
+  const felder = felderVon(S), zeilen = [];
+  let karten = '';
   for (let a = 0; a < 4; a++) {
-    grid += `<div class="age-label">${AGES[a]}</div>`;
-    for (let f = 0; f < felder.length; f++) {
-      grid += `<div class="techcol">${a === 0 ? `<h4>${felder[f]}</h4>` : ''}`;
-      for (const t of techsIn(f, a, S)) {
-        const owned = has(p, t.k), avail = p.avail[t.k] && !owned;
-        const cost = techCost(S, pi, t);
-        const can = !plain && avail && available(S, pi, 'sci') >= cost;
-        // Sklaverei wird mit der ersten Technologie der Moderne obsolet – im Bogen sichtbar.
-        const dead = t.k === 'sklaverei' && owned && !slaveryUsable(p);
-        const eff = dead ? T('obsolet – seit der Moderne nicht mehr nutzbar') : techEffect(t, S);
-        // Verfügbar zerfällt in zwei Zustände: bezahlbar (afford) und zu teuer (costly).
-        // Rein grafisch – der Kostenwert steht ohnehin schon in der Kachel.
-        const state = owned ? 'owned'
-          : avail ? (plain ? 'avail' : can ? 'avail afford' : 'avail costly') : 'locked';
-        grid += `<button class="tech ${state}${dead ? ' obsolete' : ''}"
-          ${can ? `data-tech="${t.k}"` : 'disabled'}><span class="c">${owned ? '✓' : avail && !plain ? costText({ sci: cost }, String(cost)) : cost}</span>
-          <b>${t.n}</b><span class="eff">${eff}</span>${ownerMarks(S, t.k, pi)}</button>`;
-      }
-      grid += '</div>';
-    }
+    zeilen.push('auto');
+    karten += `<div class="age-label" style="grid-row:${zeilen.length}">${AGES[a]}</div>`;
+    const da = felder.map((_, f) => techsIn(f, a, S));
+    const stufen = [1, 2, 3, 4, 5].filter(n => da.some(list => list.some(t => techStufe(S, t) === n)));
+    const erste = zeilen.length;
+    stufen.forEach(() => zeilen.push('1fr'));
+    da.forEach((list, f) => list.forEach(t => {
+      const owned = has(p, t.k), avail = p.avail[t.k] && !owned;
+      const cost = techCost(S, pi, t);
+      const can = !plain && avail && available(S, pi, 'sci') >= cost;
+      // Sklaverei wird mit der ersten Technologie der Moderne obsolet – im Bogen sichtbar.
+      const dead = t.k === 'sklaverei' && owned && !slaveryUsable(p);
+      const eff = dead ? T('obsolet – seit der Moderne nicht mehr nutzbar') : techEffect(t, S);
+      karten += techKarte(t.k, techZustand(S, p, t, can, plain) + (dead ? ' obsolete' : ''),
+        owned ? '✓' : avail && !plain ? costText({ sci: cost }, String(cost)) : cost, t.n, eff,
+        ownerMarks(S, t.k, pi), can ? `data-tech="${t.k}"` : '',
+        `grid-area:${erste + stufen.indexOf(techStufe(S, t)) + 1}/${f + 1}`);
+    }));
   }
-  grid += '</div>';
-  const sing = singularityReady(p, S), sc = techCost(S, pi, SINGULARITY);
-  const singCan = !plain && sing && available(S, pi, 'sci') >= sc && !p.techs.singularitaet;
-  const singState = p.techs.singularitaet ? 'owned'
-    : sing ? (plain ? 'avail' : singCan ? 'avail afford' : 'avail costly') : 'locked';
-  grid += `<button class="tech ${singState}" style="margin-top:10px"
-      ${singCan ? 'data-tech="singularitaet"' : 'disabled'}>
-      <span class="c">${sing && !plain && !p.techs.singularitaet ? costText({ sci: sc }, String(sc)) : sc}</span><b>${SINGULARITY.n}</b><span class="eff">${SINGULARITY.e}</span></button>`;
-  return grid;
+  // in Kapitel 2 und 3 des Ersten Spiels gibt es keinen Forschungssieg, also auch keine Singularität (v120)
+  if (forschungssiegAn(S)) {
+    const sing = singularityReady(p, S), sc = techCost(S, pi, SINGULARITY);
+    const singCan = !plain && sing && available(S, pi, 'sci') >= sc && !p.techs.singularitaet;
+    const singState = p.techs.singularitaet ? 'owned'
+      : sing ? (plain ? 'avail' : singCan ? 'avail afford' : 'avail costly') : 'locked';
+    zeilen.push('auto', '1fr');
+    karten += `<div class="age-label leer" style="grid-row:${zeilen.length - 1}"></div>` +
+      techKarte('singularitaet', singState, sing && !plain && !p.techs.singularitaet ? costText({ sci: sc }, String(sc)) : sc,
+        SINGULARITY.n, SINGULARITY.e, '', singCan ? 'data-tech="singularitaet"' : '', `grid-area:${zeilen.length}/1/auto/-1`);
+  }
+  return `<div class="bogen" style="--felder:${felder.length}"><div class="techkopf">${felder.map(f => `<h4>${f}</h4>`).join('')}</div>` +
+    `<div class="techgrid" style="grid-template-rows:${zeilen.join(' ')}">${karten}</div></div>`;
+}
+/* Fenster mit dem Bogen, so breit, wie seine Felder brauchen (Klasse `tisch`, css/style.css).
+   `von` { S, pi }: wessen Bogen es ist, wo es die Partie noch nicht gibt (Legephase, Fähigkeitswahl) – für die
+   Vorschau (js/ui/vorschau.js); sonst das Reich am Zug. */
+let bogenVon = null;
+function bogenFenster(titel, html, von) {
+  modal(titel, html);
+  bogenVon = von || null;
+  $('overlay').classList.add('wide', 'tisch');
+  $('overlay').style.setProperty('--felder', $('ov-body').querySelector('.bogen').style.getPropertyValue('--felder'));
 }
 function techModal() {
   endFoundMode();
@@ -54,7 +88,7 @@ function techModal() {
   // raus, er stand in jeder Ansicht im Weg.
   const bsp = S.players.find((pl, i) => i !== pi && !pl.dead);
   let grid = bsp
-    ? `<p class="sub owner-legend" style="margin:-2px 0 10px">
+    ? `<p class="sub owner-legend">
          ${ownerMark(civOf(bsp), 'hat', false)} <span>${T('hat sie erforscht')}</span>
          ${humanCount(S) > 1
         ? `${ownerMark(civOf(bsp), 'kann', false)} <span>${T('könnte sie erforschen')}</span>` : ''}
@@ -68,13 +102,73 @@ function techModal() {
     <aside class="tech-aside">${yieldOverview(S, pi)}</aside>
     <div class="tech-main">${grid}</div>
   </div>`;
-  modal(T('Technologien · %s Wissenschaft verfügbar', available(S, pi, 'sci')), layout);
-  $('overlay').classList.add('wide');
+  bogenFenster(T('Technologien · %s Wissenschaft verfügbar', available(S, pi, 'sci')), layout);
+  $('ov-body').scrollTop = ui.bogenY || 0;
   $('ov-body').querySelectorAll('[data-tech]').forEach(b => b.onclick = () => {
     const e = mitForschung(S.cur, () => doResearch(S, S.cur, b.dataset.tech));   // v116: das Popup
     if (e) return toast(e);
-    redraw(); if (S.over) { closeModal(); gameOver(); } else techModal();
+    redraw(); if (S.over) { closeModal(); gameOver(); } else if (!futterZuerst()) techModal();
   });
+  bogenAufdecken(pi);
+}
+/* Ein neues Zeitalter aufdecken (v120, Anweisung des Autors): Die erste Technologie eines Zeitalters würfelt
+   in ihrem Feld das nächste aus. Seine Karten liegen dann noch einen Moment so blass da wie vorher und
+   drehen sich eine nach der anderen um – verfügbar oder nicht. Gezeigt wird, was seit dem letzten Blick auf
+   den Bogen dazugekommen ist (ui.bogen: je Reich die gesehenen Zeitalter, Stand zu Zugbeginn von
+   bogenMerken); wer ein Zeitalter über „Fähigkeiten" oder ein Wunder öffnet, sieht es also beim nächsten
+   Öffnen des Bogens. Nach dem Popup einer Forschung (forschDanach), im Takt von „Animationen"; bei „Keine",
+   reduzierter Bewegung und auf dem Analysebrett steht gleich das Ergebnis. Bis es umgedreht ist, lässt sich
+   eine Karte nicht drücken. */
+const bogenAlter = p => Object.keys(p.rolled || {}).filter(k => p.rolled[k]);
+function bogenMerken(pi) {
+  const B = ui.bogen || (ui.bogen = {});
+  if (!B[pi]) B[pi] = new Set(bogenAlter(S.players[pi]));
+  return B[pi];
+}
+function bogenAufdecken(pi) {
+  const gesehen = bogenMerken(pi), neu = bogenAlter(S.players[pi]).filter(k => !gesehen.has(k));
+  neu.forEach(k => gesehen.add(k));
+  if (!neu.length || !forschAn() || forschStill()) return;
+  const karten = [...$('ov-body').querySelectorAll('.tk')].filter(el => {
+    const t = TECH_BY_KEY[el.dataset.tk];
+    return t && neu.includes(rolledKey(t.f, t.age)) && !has(S.players[pi], t.k);
+  }).sort((x, y) => TECH_BY_KEY[x.dataset.tk].c - TECH_BY_KEY[y.dataset.tk].c);
+  if (!karten.length) return;
+  // Bis dahin sieht jede Karte aus wie vorher, auch ihr Preis: „8🔬 2🪙" steht nur auf einer erforschbaren (costText)
+  const danach = karten.map(el => {
+    const karte = el.firstElementChild, preis = karte.querySelector('.c'), neu = [karte.className, preis.innerHTML];
+    el.classList.add('zu');
+    karte.className = 'tech locked'; preis.textContent = techCost(S, pi, TECH_BY_KEY[el.dataset.tk]);
+    return neu;
+  });
+  const drehen = Math.round(forschDauer() * 0.24), abstand = Math.round(drehen * 0.55);
+  forschDanach(() => {
+    if (!karten[0].isConnected) return;                    // das Fenster ist schon wieder zu oder neu
+    const warte = bogenZeigen(karten);
+    karten.forEach((el, i) => setTimeout(() => {
+      el.style.setProperty('--drehen', drehen + 'ms');
+      el.classList.add('dreht');
+      // auf der Kante, wo man die Karte nicht sieht, wechselt ihr Zustand
+      setTimeout(() => {
+        const karte = el.firstElementChild;
+        [karte.className, karte.querySelector('.c').innerHTML] = danach[i];
+        el.classList.add('offen');
+      }, drehen / 2);
+      setTimeout(() => el.classList.remove('zu', 'dreht', 'offen'), drehen * 2);
+    }, warte + i * abstand));
+  });
+}
+// Die Karten ins Bild rollen, falls sie nicht ganz zu sehen sind – gibt zurück, wie lange das dauert
+function bogenZeigen(karten) {
+  const box = $('ov-body'), rahmen = box.getBoundingClientRect(), quer = turning();
+  const von = el => { const r = el.getBoundingClientRect(); return quer ? [rahmen.right - r.right, rahmen.right - r.left] : [r.top - rahmen.top, r.bottom - rahmen.top]; };
+  const hoehe = quer ? rahmen.width : rahmen.height, kopf = 40;
+  const oben = Math.min(...karten.map(el => von(el)[0])), unten = Math.max(...karten.map(el => von(el)[1]));
+  if (oben >= kopf && unten <= hoehe) return 0;
+  const f = box.offsetHeight ? hoehe / box.offsetHeight : 1;      // Maßstab großer Bildschirme (--ui)
+  const um = (unten - oben + kopf > hoehe ? oben - kopf : unten > hoehe ? unten - hoehe + 12 : oben - kopf) / f;
+  if (box.scrollBy) box.scrollBy({ top: um, behavior: 'smooth' });
+  return 380;
 }
 function powerSheet() {
   endFoundMode();
@@ -122,10 +216,11 @@ function abilSheet(oben) {
   endFoundMode();
   const pi = S.cur, p = P(S);
   const rows = [], handlers = [];
-  // label = deutscher Schlüssel (data-label, wie btn in openTile), titel = was dasteht
-  const knopf = (label, act, titel, sub, cost, fn, off, frei) => {
+  // label = deutscher Schlüssel (data-label, wie btn in openTile), titel = was dasteht; `tk`: die Technologie,
+  // um die es geht – für die Vorschau beim Zeigen und Halten (v120)
+  const knopf = (label, act, titel, sub, cost, fn, off, frei, tk) => {
     const id = 'f' + (handlers.length + 1) + Math.random().toString(36).slice(2, 6);
-    rows.push(`<button class="opt${frei ? ' free' : ''}" id="${id}" data-label="${label}" data-act="${act}" ${off ? 'disabled' : ''}>` +
+    rows.push(`<button class="opt${frei ? ' free' : ''}" id="${id}" data-label="${label}" data-act="${act}"${tk ? ` data-tk="${tk}"` : ''} ${off ? 'disabled' : ''}>` +
       `<span>${titel}${sub ? `<small>${sub}</small>` : ''}</span><span class="cost">${cost || ''}</span></button>`);
     handlers.push([id, fn]);
   };
@@ -148,6 +243,7 @@ function abilSheet(oben) {
     if (e) return toast(e);
     redraw();
     if (S.over) { closeSheet(); return gameOver(); }
+    if (futterZuerst()) return;           // v120: mit Gentechnik oder Massenmedien erst ein Defizit decken
     abilSheet();
   };
   // Sammelaktion: dazu ein Satz, wie viele Städte es waren
@@ -186,7 +282,7 @@ function abilSheet(oben) {
       const ft = freeTechOptions(S, pi), rest = freeTechsLeft(p);
       if (rest) {
         ft.forEach(t => knopf('Freie Forschung', 'forschung:' + t.k, esc(t.n), techSub(t), '',
-          tu(() => useFreeTech(S, pi, t.k)), false, true));
+          tu(() => useFreeTech(S, pi, t.k)), false, true, t.k));
         if (!ft.length) notiz(p.freeTechUsed === S.round ? T('Diese Runde schon genutzt.')
           : evActive(S, pi, 'dunkles_zeitalter') ? T('Dunkles Zeitalter: Diese Runde kann nicht geforscht werden.')
             : T('Gerade ist keine passende Technologie verfügbar.'));
@@ -197,7 +293,7 @@ function abilSheet(oben) {
       if (bp.length) {
         notiz(T('Rückschau: eine Technologie aus %s, früheres Zeitalter, kostenlos', FIELDS[backPick(p, S).f]));
         bp.forEach(t => knopf('Rückschau', 'rueckschau:' + t.k, esc(t.n), techSub(t), '',
-          tu(() => useBackPick(S, pi, t.k)), false, true));
+          tu(() => useBackPick(S, pi, t.k)), false, true, t.k));
       } else notiz(T('Gerade nichts offen. Jede Technologie ab dem Mittelalter, die du erforschst, bringt hier eine kostenlose aus einem früheren Zeitalter desselben Feldes – nur im selben Zug.'));
     }
     // China „Mandat des Himmels" (v111): einmal je Partie das Einkommen sofort, zusätzlich
@@ -218,7 +314,7 @@ function abilSheet(oben) {
     kopf(T('Kostenlose Technologie'));
     notiz(esc(pick.why) + ' · ' + T('Noch %s kostenlose Technologie(n).', pick.n));
     fp.forEach(t => knopf('Kostenlose Technologie', 'wunder:' + t.k, esc(t.n), techSub(t), '',
-      tu(() => useFreePick(S, pi, t.k)), false, true));
+      tu(() => useFreePick(S, pi, t.k)), false, true, t.k));
   }
 
   // 3 Wachstum in allen Städten – kostenlos (Dampfmaschine, bis v114 Verbundwerkstoffe) und bezahlt;
@@ -264,7 +360,7 @@ function abilSheet(oben) {
     cop.slice(0, 40).forEach(o => {
       const t = o.tech;
       const preise = o.ways.map(w => weg('kopie:' + w.k + ':' + t.k, w, tu(() => copyTech(S, pi, t.k, w.k)))).join('');
-      rows.push(`<div class="copy-row"><span>${esc(t.n)}<small>${techSub(t)}${ownerMarks(S, t.k, pi)}</small></span>` +
+      rows.push(`<div class="copy-row" data-tk="${t.k}"><span>${esc(t.n)}<small>${techSub(t)}${ownerMarks(S, t.k, pi)}</small></span>` +
         `<span class="copy-ways">${preise}</span></div>`);
     });
   }

@@ -79,9 +79,8 @@ function draftChoose(id) {
 // Der Technologiebogen eines Reichs, wie er zu Beginn aussieht – mit den Kosten des Marathons
 function draftTechView(i) {
   const V = draftState.V;
-  modal(T('%s · Starttechnologien', civOf(V.players[i]).n),
-    `<p class="sub">${T('Ausgewürfelt vor dem Draft – im Spiel steht genau das hier. Kosten ohne Fähigkeiten.')}</p>` + techBoardHTML(V, i, { plain: true }));
-  $('overlay').classList.add('wide');
+  bogenFenster(T('%s · Starttechnologien', civOf(V.players[i]).n),
+    `<p class="sub">${T('Ausgewürfelt vor dem Draft – im Spiel steht genau das hier. Kosten ohne Fähigkeiten.')}</p>` + techBoardHTML(V, i, { plain: true }), { S: V, pi: i });
 }
 function draftGo() {
   const st = draftState;

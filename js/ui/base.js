@@ -25,15 +25,21 @@ function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.remove('unten', 'anim'); t.classList.add('show');
   clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2200);
 }
+/* Jedes Fenster beginnt oben (v120: bis dahin dort, wo das vorige stand); nur der Technologiebogen öffnet, wo
+   man ihn verlassen hat (techModal) – seit er aus Karten besteht, ist er drei Schirme hoch. */
+const bogenStand = () => { if (ui && $('overlay').classList.contains('tisch')) ui.bogenY = $('ov-body').scrollTop; };
 function modal(title, html) {
+  bogenStand(); vsWeg();
   $('ov-title').textContent = title; $('ov-body').innerHTML = html;
-  $('overlay').classList.remove('wide');
+  $('overlay').classList.remove('wide', 'tisch');
   $('overlay').classList.add('show');
+  $('ov-body').scrollTop = 0;
   lockBar();
   if (typeof lehrPruefen === 'function') lehrPruefen();             // Erstes Spiel (v117)
 }
 function closeModal() {
-  $('overlay').classList.remove('show'); $('overlay').classList.remove('wide'); lockBar();
+  bogenStand(); vsWeg();
+  $('overlay').classList.remove('show', 'wide', 'tisch'); lockBar();
   if (typeof lehrPruefen === 'function') lehrPruefen();             // Erstes Spiel (v117)
 }
 /* Ein frisch gezeigtes Blatt nimmt kurz keine Tipps an (v89). Gemeldet: „beim Öffnen von
@@ -68,13 +74,16 @@ function sheetCalmGuard(e) {
   sheetCalm.tapped = key;          // zeichnet der Knopf das Blatt neu, darf er gleich wieder
 }
 /* `opts.power`: dieses Blatt ist das Machtblatt – nur solange es offen ist, zeigt die
-   Karte die Machtringe (v75). Jedes andere Blatt beendet die Machtansicht. */
+   Karte die Machtringe (v75). Jedes andere Blatt beendet die Machtansicht.
+   `opts.zwang`: das Blatt lässt sich nicht schließen (v120, Nahrung: foodSheet). */
 function sheet(html, opts) {
   const machtAus = ui && ui.powerView && !(opts && opts.power);
   if (machtAus) ui.powerView = false;
   const warOffen = $('sheet').classList.contains('open');
+  vsWeg();
   $('sheet-body').innerHTML = html;
   $('sheet').classList.add('open');
+  $('sheet').classList.toggle('zwang', !!(opts && opts.zwang));
   // Neu gezeigt: kurz keine Tipps – außer auf den Knopf, dessen Tipp gerade neu zeichnet
   sheetCalm.until = nowMs() + SHEET_CALM_MS;
   sheetCalm.key = warOffen ? sheetCalm.tapped : null;
@@ -84,6 +93,7 @@ function sheet(html, opts) {
 }
 function closeSheet() {
   if (ui.botLock) return;
+  vsWeg();
   $('sheet').classList.remove('open'); lockBar();
   if (ui.powerView) { ui.powerView = false; if (S) redraw(); }
   if (typeof lehrPruefen === 'function') lehrPruefen();             // Erstes Spiel (v117)
@@ -94,8 +104,9 @@ function closeSheet() {
    die Menüpunkte unten bleiben durchweg bedienbar. */
 function lockBar() {
   // Gesperrt im Bot-Blatt und, seit v90, solange ein Kampf nachgespielt wird – seit v94 auch,
-  // solange der Zug einer KI oder eines Bots nachgespielt wird
-  document.body.classList.toggle('blocked', !!(ui && (ui.botLock || ui.combat || ui.anim)));
+  // solange der Zug einer KI oder eines Bots nachgespielt wird, seit v120, solange erst ein
+  // Nahrungsdefizit zu decken ist (futterZwang, js/ui/world.js)
+  document.body.classList.toggle('blocked', !!(ui && (ui.botLock || ui.combat || ui.anim || futterZwang())));
 }
 /* Echte Höhe von Kopf- und Aktionsleiste ins CSS spiegeln, damit das Blatt exakt
    darüber endet – die Leiste wächst mit Schriftgröße und Geräteeinfassung.
@@ -166,6 +177,8 @@ function syncLayout() {
   document.documentElement.style.setProperty('--ui', String(k));
   const cl = document.documentElement.classList;
   cl.toggle('w-wide', w >= 820);
+  // Im Technologiebogen steht die Ertragsübersicht erst ab hier neben den Karten, sonst darüber (v120)
+  cl.toggle('w-full', w >= 1000);
   // Neben der Karte statt darunter, sobald quer und breit genug: gestapelt bliebe auf
   // flachen Schirmen (Telefon quer) fast nichts von der Karte übrig.
   cl.toggle('w-side', w >= 600 && w > h);

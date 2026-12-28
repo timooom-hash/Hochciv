@@ -95,6 +95,7 @@ function boot() {
   anInit();                     // Analysebrett (v115)
   forschInit();                 // Forschung sichtbar (v116)
   lehrInit();                   // Popups des Ersten Spiels (v117)
+  vsInit();                     // Vorschau einer Technologie beim Zeigen und Halten (v120)
   $('m-editor').onclick = () => { show('screen-editor'); editorScreen(); };
   $('m-rules').onclick = () => rulesModal();
   // migrateState: Spielstände von vor v82 behalten ihren Techtree (S.altTree → S.oldTree)
@@ -251,12 +252,11 @@ function rulesModal() {
       <li>${T('Macht halbiert sich (aufgerundet).')}</li>
       <li>${T('Aktionen in beliebiger Reihenfolge, beliebig oft.')}</li>
       <li>${T('Kampf: Angriff = Macht je Armee, Verteidigung = Bevölkerung + benachbarte Armeen, in der Hauptstadt doppelt. Zwei Züge in Folge stärker → Stadt erobert.')}</li>
-      <li>${T('Sieg: Singularität · mehr als %s der Weltbevölkerung (UN %s, Theologie %s; geprüft am Ende jeder Runde, wenn alle gleich oft gezogen haben – dann endet das Spiel sofort) · gegnerische Hauptstadt · Weltwunder der Stufe 3. Außer beim Militärsieg endet das Spiel erst am Rundenende; mehrere Ansprüche entscheiden Punkte (Bevölkerung + Wunder + Technologien).',
-        victoryLabels(S).base, victoryLabels(S).un, victoryLabels(S).theologie)}</li>
+      <li>${siegText()}</li>
     </ol>
     <p class="sub">${T('Ressourcen gelten nur für den laufenden Zug – nur Macht bleibt liegen. 2 Münzen zählen als 1 Nahrung oder 1 Wissenschaft.')}</p>
     <p class="sub">${startBonusText()}</p>
-    <p class="sub">${T('Die Nahrungsproduktion darf nicht negativ werden: Wachstum wird blockiert, sobald das Einkommen dadurch unter 0 fiele – gerechnet auf dem dauerhaften Wert, ein Ereignis dieser Runde zählt dafür nicht. Gentechnik und Massenmedien heben die Grenze auf: zu Zugbeginn ernährt jede Münze drei Bevölkerung, jede Wissenschaft eine – höchstens bis zur Höhe dessen, was die Bevölkerung isst, also kein allgemeiner Umtausch. Gentechnik bringt zusätzlich Nahrung ins Einkommen: je vier Wissenschaft eine.')}</p>
+    <p class="sub">${T('Die Nahrungsproduktion darf nicht negativ werden: Wachstum wird blockiert, sobald das Einkommen dadurch unter 0 fiele – gerechnet auf dem dauerhaften Wert, ein Ereignis dieser Runde zählt dafür nicht. Gentechnik und Massenmedien heben die Grenze auf: zu Zugbeginn ernährt jede Münze drei Bevölkerung, jede Wissenschaft eine – höchstens bis zur Höhe dessen, was die Bevölkerung isst, also kein allgemeiner Umtausch. Fehlt Nahrung, kommt das vor jeder anderen Aktion. Gentechnik bringt zusätzlich Nahrung ins Einkommen: je vier Wissenschaft eine.')}</p>
     <p class="sub">${T('Spielarten')}</p>
     ${spielartenHtml()}
     <p class="sub">${T('Bewegung, Straßen und Eisenbahn')}</p>
@@ -299,9 +299,18 @@ function rulesModal() {
           // der ganze Text (v96): hier steht, was die Bürokratie mitverdoppelt, auf den Kacheln nicht
           `<div class="rule-tech"><span class="c">${techBase(S, t)}</span><b>${t.n}</b><i>${techEffectFull(t, S)}</i></div>`).join('');
       }).join('')).join('')}
-    <p class="rule-field">${T('Sieg')}</p>
+    ${forschungssiegAn(S) ? `<p class="rule-field">${T('Sieg')}</p>
     <div class="rule-tech"><span class="c">${techBase(S, SINGULARITY)}</span><b>${SINGULARITY.n}</b>
-      <i>${SINGULARITY.e}</i></div>`);
+      <i>${SINGULARITY.e}</i></div>` : ''}`);
+}
+/* Wie man gewinnt – in Kapitel 1 bis 3 des Ersten Spiels nur auf dem einen Weg, den es dort gibt (v120) */
+function siegText() {
+  const R = lehrRegel(S), L = victoryLabels(S);
+  if (R && R.forschung) return T('Sieg: Singularität – das Spiel endet mit der laufenden Runde.');
+  if (R && R.wirtschaft) return T('Sieg: mehr als %s der Weltbevölkerung, geprüft am Ende jeder Runde, wenn alle gleich oft gezogen haben.', L.base);
+  if (R) return T('Sieg: gegnerische Hauptstadt – sofort.');
+  return T('Sieg: Singularität · mehr als %s der Weltbevölkerung (UN %s, Theologie %s; geprüft am Ende jeder Runde, wenn alle gleich oft gezogen haben – dann endet das Spiel sofort) · gegnerische Hauptstadt · Weltwunder der Stufe 3. Außer beim Militärsieg endet das Spiel erst am Rundenende; mehrere Ansprüche entscheiden Punkte (Bevölkerung + Wunder + Technologien).',
+    L.base, L.un, L.theologie);
 }
 // Eine Zivilisation im Regelbogen: Name, je Fähigkeit ihr Text – experimentelle (v111) mit dem
 // Hinweis, wenn es sie nur mit Weltwundern gibt
