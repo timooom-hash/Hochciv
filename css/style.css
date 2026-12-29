@@ -76,7 +76,7 @@ button,select,input{font:inherit;color:inherit}
   border-radius:9px;background:var(--red);color:#fdf7e8;font-size:11px;font-weight:700;
   line-height:17px;text-align:center;vertical-align:1px;font-family:var(--sans)}
 .btn.wide{width:100%;margin-top:18px}
-.btn[disabled]{opacity:.42}
+.btn[disabled],.btn.grau{opacity:.42}      /* grau: noch nicht an der Reihe, aber spielbar (Kapitel, v123) */
 .icon-btn{background:none;border:0;font-size:22px;padding:6px 12px;line-height:1;cursor:pointer}
 .bar{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--rule);
   background:var(--paper)}
@@ -132,6 +132,9 @@ html.w-narrow .setup-opts{grid-template-columns:minmax(0,1fr)}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .civ-chip{width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);display:grid;
   place-items:center;font-size:13px;flex:0 0 auto;background:var(--paper-2)}
+/* Wissenschaft, Nahrung, Münzen hinter einer Zahl (v123, yIcon in js/ui/map.js): etwas höher als die Schrift, bei jeder Größe */
+.y{width:1.12em;height:1.36em;margin-left:.12em;vertical-align:-.3em;overflow:visible;pointer-events:none}
+th .y{width:15px;height:18px;margin:0}
 /* Fünf Werte (v102), je ein Kästchen mit Symbol und Zahl – ohne Beschriftung, das Symbol
    sagt es. Vorn die Bevölkerung: eigene / Welt, darunter ein Balken bis zur Siegschwelle. */
 .hud-res{display:flex;gap:6px;flex:0 0 auto}
@@ -139,11 +142,17 @@ html.w-narrow .setup-opts{grid-template-columns:minmax(0,1fr)}
   gap:6px;min-width:0;height:42px;padding:0 11px;background:var(--paper-2);
   border:1px solid var(--rule);border-radius:9px;line-height:1;font-family:var(--mono);color:inherit;font-size:inherit}
 .hud-res .res i{font-style:normal;font-size:15px}
+.hud-res .res .y{display:block;margin:0;width:17px;height:21px}
 .hud-res .res b{font-size:21px;font-weight:700;letter-spacing:-.01em}
 .hud-res .res b small{font-size:13px;font-weight:600;color:var(--ink-soft)}
 .res.pow b{color:var(--red)}
-.res.food,.res.pop{cursor:pointer}
-.res.food:active,.res.pop:active{background:var(--paper)}
+.hud-res button.res{cursor:pointer}
+.hud-res button.res:active{background:var(--paper)}
+/* Rückgängig im Tutorial (v123): nur der Pfeil */
+.hud-res .res.undo{padding:0 8px}
+.res.undo svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.res.undo:disabled{cursor:default;color:var(--ink-soft)}
+.res.undo:disabled svg{opacity:.4}
 .res.pop{padding-bottom:5px}
 .res.pop .pm{position:absolute;left:10px;right:10px;bottom:5px;height:3px;border-radius:2px;background:var(--rule)}
 .res.pop .pf{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--ink)}
@@ -151,6 +160,7 @@ html.w-narrow .setup-opts{grid-template-columns:minmax(0,1fr)}
 html.w-narrow .hud-res{gap:4px}
 html.w-narrow .hud-res .res{padding:0 7px;gap:4px;height:38px}
 html.w-narrow .hud-res .res i{font-size:13px}
+html.w-narrow .hud-res .res .y{width:14px;height:17px}
 html.w-narrow .hud-res .res b{font-size:17px}
 html.w-narrow .hud-res .res b small{font-size:11px}
 /* Wechsel zwischen Menschen am selben Gerät (v102): das Zeichen pulsiert einmal */
@@ -230,9 +240,8 @@ body.blocked .actionbar{pointer-events:none;opacity:.4}
 .fl.sum b{font-size:15px}
 .warn-t{color:#8a5a12}
 .opt.ghost{background:none;border-style:dashed}
-/* Blatt eines freien Felds (v120): neben dem Gelände klein seine Lage (das Protokoll nennt sie), darunter,
-   was eine Stadt hier einbrächte; der Preis rot, wenn die Nahrung nicht reicht – wie auf der Karte */
-.sheet h3 .ort{margin-left:8px;font:400 12px var(--mono);color:var(--ink-soft)}
+/* Blatt eines freien Felds (v120): unter dem Gelände, was eine Stadt hier einbrächte; der Preis rot, wenn die
+   Nahrung nicht reicht – wie auf der Karte */
 .gewinn{margin:4px 0 10px;font-family:var(--mono);font-size:16px;font-weight:600}
 .opt .cost .knapp{color:var(--red);font-weight:700}
 .opt .cost{font-family:var(--mono);font-size:12px;white-space:nowrap;color:var(--ink-soft)}
@@ -287,10 +296,18 @@ body.blocked .actionbar{pointer-events:none;opacity:.4}
    weniger Feldern dieselbe Größe haben. Sein Grund ist das Papier wie überall (v121, Anweisung des Autors) */
 .overlay.tisch .modal{width:min(calc(232px * var(--felder,4) + 40px),100%);max-height:95%}
 html.w-full .overlay.tisch .modal{width:min(calc(232px * var(--felder,4) + 246px),calc(100% - 20px))}
+/* … und in der laufenden Partie beginnt er unter der Kopfzeile (v124, Anweisung des Autors): --hud-h aus setBarHeight */
+.overlay.unter{top:calc(var(--safe-t) + var(--hud-h,54px));padding-top:0}
+.overlay.unter .modal{max-height:calc(100% - 10px)}
+@media (max-height:500px),(max-width:500px){.overlay.unter header{padding-top:2px;padding-bottom:2px}}
 .overlay.tisch .sub{font-size:13px;margin:0 0 6px}
 .modal header{display:flex;align-items:center;padding:8px 8px 8px 16px;border-bottom:1px solid var(--rule)}
 .modal h3{flex:1;margin:0;font-family:var(--serif);font-size:19px}
 #ov-body{overflow:auto;padding:14px 16px calc(20px + var(--safe-b))}
+/* ohne Titel (v122): kein Strich unter der leeren Zeile, der Inhalt beginnt gleich unter dem ✕ */
+.overlay.ohne-titel header{border:0;padding-bottom:0}
+.overlay.ohne-titel #ov-body{padding-top:0}
+.overlay.ohne-titel #ov-body>.btn:first-child{margin-top:4px}
 
 .logline{font-family:var(--mono);font-size:12px;line-height:1.5;padding:2px 0;
   border-bottom:1px dotted var(--rule);color:var(--ink-soft)}
@@ -393,8 +410,6 @@ html.w-narrow .karten{--felder:2}
 .owner-mark.can i{position:absolute;right:-3px;bottom:-4px;font-style:normal;font-size:8px;
   font-weight:700;line-height:1;background:var(--paper);border-radius:50%;padding:0 1px}
 .owner-mark.self{outline:2px solid var(--ink);outline-offset:1.5px}
-.owner-legend{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.owner-legend span{margin-right:8px}
 
 /* Technologiebogen mit Ertragsübersicht: nebeneinander ab breitem Schirm, sonst gestapelt. Seit v120 nach der
    Layoutklasse (syncLayout): die Media Query maß im gedrehten Hochformat daneben, und auf einem Telefon quer
@@ -415,7 +430,7 @@ html.w-full .tech-aside{flex:0 0 200px;position:sticky;top:0}
 .ycount{color:var(--ink-soft);font-family:var(--mono);font-size:11px}
 .yvals{display:flex;gap:7px;flex:0 0 auto;font-family:var(--mono)}
 .yv{display:inline-flex;align-items:center;gap:1px;min-width:20px;justify-content:flex-end}
-.yv .yi{font-size:9px;opacity:.7}
+.yv .y{width:11px;height:13.5px;margin:0 1px 0 0}
 .yv.zero{color:var(--rule);min-width:20px;justify-content:center}
 .yrow.pop{margin-top:2px}
 .yrow.sum{border-top:1.5px solid var(--rule);margin-top:3px;font-weight:700}
@@ -632,6 +647,8 @@ html.w-side body.an .toast.show{transform:none}
   box-shadow:0 2px 0 rgba(0,0,0,.08),0 14px 40px rgba(60,48,20,.28);padding:12px 18px 14px;
   min-width:228px;max-width:100%;text-align:center;animation:fpop-auf .2s ease-out both}
 .fpop.zu .fpop-karte{animation:fpop-zu .18s ease-in both}
+/* in der Farbe des Reichs, das geforscht hat (v122, reichKarte) – auch die Erklärung des Ersten Spiels dazu */
+.fpop-karte.reich,.lpop-karte.reich{border:3px solid var(--reich);background:var(--hauch)}
 .fpop-name{margin:0 0 10px;font-family:var(--serif);font-size:19px;font-weight:600;line-height:1.2;
   display:flex;align-items:center;justify-content:center;gap:8px}
 .fpop-name i{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
@@ -648,7 +665,7 @@ html.w-side body.an .toast.show{transform:none}
 .fb{display:grid;gap:8px;width:236px}
 .fb-z{display:grid;grid-template-columns:20px 1fr 30px 34px;align-items:center;gap:7px}
 .fb-z:not(.neu){opacity:.5}
-.fb-i{font-size:15px;line-height:1}
+.fb-i .y{display:block;width:17px;height:21px;margin:0}
 .fb-s{height:12px;border-radius:6px;background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--rule);overflow:hidden}
 .fb-s i{display:block;height:100%;background:var(--f);border-radius:6px;
   transition:width var(--wachsen,700ms) cubic-bezier(.25,.8,.3,1) var(--warte,400ms)}
@@ -728,7 +745,42 @@ html.w-side body.an .toast.show{transform:none}
 .lpop-inhalt b{font-weight:600}
 .lpop-bild{display:flex;justify-content:center;margin:2px 0 10px}
 .lpop-bild .fx{width:min(100%,320px);height:auto}
-.lpop-ok{flex:none;width:100%;margin-top:6px}
+.lpop-fuss{flex:none;display:flex;align-items:center;gap:10px;margin-top:6px}
+.lpop-ok{width:100%}
+.lpop:not(.fenster) .lf-stand,.lpop:not(.fenster) #lpop-zurueck,.lpop:not(.fenster) .lpop-zu{display:none}
 .lpop.still .lpop-karte{animation:none}
 /* Flache Bildschirme – auch das Telefon hochkant, das die App dreht: breiter, damit mehr Text auf einmal steht */
 @media (max-height:500px),(max-width:500px){.lpop{padding:10px 16px}.lpop-karte{width:min(640px,100%)}.lpop-bild .fx{width:min(100%,250px)}}
+/* Kapitel 1 bis 3, Fenster in Schritten (v123/v124, js/ui/lehrfenster.js): das Bild 16:9, so breit, wie Breite und Höhe es
+   zulassen – gemessen am Bildschirm, wie die App ihn sieht (gedreht sind vh und vw vertauscht, große Bildschirme sind
+   mit --ui vergrößert). */
+.lpop{--breit:calc(100vw / var(--ui,1));--hoch:calc(100vh / var(--ui,1))}
+@supports (height:100dvh){.lpop{--hoch:calc(100dvh / var(--ui,1))}}
+@media (orientation:portrait){html.turn .lpop{--breit:100vh;--hoch:100vw}}
+.lpop.fenster .lpop-karte{position:relative;width:auto;padding:12px}
+.lpop.fenster .lpop-inhalt{overflow:visible}
+.lf-buehne{position:relative;width:min(700px,calc(var(--breit) - 60px),calc((var(--hoch) - 100px) * 16 / 9));aspect-ratio:16/9;cursor:pointer}
+.lf-buehne svg{display:block;width:100%;height:100%;border-radius:10px;background:var(--parchment)}
+/* Die Sprechblase: über --x/--y mit der Spitze genau dort. Um denselben Anteil nach links geschoben, um den die
+   Spitze rechts sitzt – so ragt sie nie über das Bild hinaus. */
+.lf-blase{position:absolute;left:var(--x);bottom:calc(100% - var(--y) + 9px);width:max-content;max-width:var(--blase,62%);
+  transform:translateX(calc(-1 * var(--x)));pointer-events:none}
+.lpop-inhalt .lf-blase p{position:relative;max-width:100%;margin:0;padding:9px 14px;font-size:17px;line-height:1.35;font-weight:500;
+  background:#fffdf6;border:2px solid var(--ink);border-radius:14px;transform-origin:var(--x) 100%;animation:lf-blase .2s ease-out both}
+.lf-blase p::after{content:"";position:absolute;left:clamp(18px,var(--x),calc(100% - 18px));bottom:-8px;width:13px;height:13px;margin-left:-6.5px;
+  background:inherit;border:solid var(--ink);border-width:0 2px 2px 0;border-radius:0 0 3px 0;transform:rotate(45deg)}
+@keyframes lf-blase{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:none}}
+.lpop.still .lf-blase p{animation:none}
+.lpop.fenster .lpop-fuss{margin-top:10px}
+.lpop.fenster .lpop-ok{width:auto;min-width:122px;padding:10px 16px}
+#lpop-zurueck{min-width:44px;font-size:26px}
+#lpop-zurueck:disabled{opacity:.25;cursor:default}
+.lf-stand{flex:1;display:flex;justify-content:center;gap:12px}
+.lf-stand span{display:flex;gap:3px}
+.lf-stand i{width:14px;height:4px;border-radius:2px;background:var(--rule)}
+.lf-stand i.war{background:var(--ink-soft)}
+.lf-stand i.ist{background:var(--red)}
+.lpop-zu{position:absolute;top:-13px;right:-13px;width:34px;height:34px;border-radius:50%;border:1px solid var(--rule);background:var(--paper);
+  box-shadow:var(--shadow);font-size:15px;line-height:1;color:var(--ink-soft);cursor:pointer}
+@media (max-height:500px),(max-width:500px){.lpop.fenster .lpop-karte{padding:10px}.lpop-inhalt .lf-blase p{font-size:14.5px;padding:7px 11px}
+  .lpop.fenster .lpop-fuss{margin-top:7px}.lpop.fenster .lpop-ok{min-width:104px;padding:8px 14px}.lf-stand{gap:10px}.lf-stand i{width:12px}}
