@@ -61,13 +61,7 @@ function anBeenden() {
 // Was ein Schritt in der Liste heißt: seine erste Zeile im Protokoll, ohne den Namen des Reichs davor
 function anText(n) {
   const z = n.zeilen || [];
-  const civ = AN.S.players[n.wo ? n.wo.pi : 0];
-  // „Deutschland: …" und „Deutschland erforscht …" – der Kopf darüber nennt das Reich schon
-  const name = civ ? civOf(civ).n : '';
-  const ohne = m => {
-    const rest = name && m.startsWith(name + ': ') ? m.slice(name.length + 2) : name && m.startsWith(name + ' ') ? m.slice(name.length + 1) : m;
-    return rest === m ? m : rest.charAt(0).toUpperCase() + rest.slice(1);
-  };
+  const civ = AN.S.players[n.wo ? n.wo.pi : 0], ohne = m => ohneReich(m, civ ? civOf(civ).n : '');
   const acts = z.filter(e => e.c === 'act');
   if (acts.length > 1 && n.acts.length === 1 && n.acts[0].f === 'botTurn')
     return acts.slice(0, 2).map(e => ohne(e.m)).join(' · ') + (acts.length > 2 ? ' …' : '');

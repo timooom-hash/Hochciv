@@ -58,7 +58,7 @@ function placeYield(plan, seat, st) {
   if (st.cell == null) return '';
   const y = placeInfo(st, seat).table[st.o][st.cell];
   if (!y) return '';
-  return `<span class="pl-yield"><b>${T('Ertragsübersicht')}</b> ${fmtGain(y)}</span>`;
+  return `<span class="pl-yield">${fmtGain(y)}</span>`;
 }
 /* Anzeige eines Sitzes: bei doppelten Zivilisationen der Platzname („Russland II") */
 function seatCiv(seat) {
@@ -80,10 +80,10 @@ function placeStep() {
   st.o = 0; st.cell = null;
   drawPlace();
   lehrLegen(st);                        // Alternatives Tutorial, Stufe 4 (v117): vor dem Legen erklärt
-  // Hotseat: zwischen zwei Menschen wird das Gerät übergeben, vorher nichts gezeigt.
+  // Hotseat: zwischen zwei Menschen wird das Gerät übergeben, vorher nichts gezeigt – nur, wer dran ist (v122).
   if (st.queue.length > 1) {
     const civ = seatCiv(placeSeatNow());
-    modal('Verdeckt legen', T('<p class="sub">%s <b>%s</b> ist dran. Das eigene Startplättchen sehen die anderen erst nach dem Aufdecken – jetzt also Gerät übergeben.</p> <button class="btn primary wide" id="pl-gate">Plättchen ansehen</button>', SYM[civ.sym], civ.n));
+    modal(`${SYM[civ.sym]} ${civ.n}`, `<button class="btn primary wide" id="pl-gate">${T('Plättchen ansehen')}</button>`);
     $('pl-gate').onclick = closeModal;
   }
 }
@@ -118,9 +118,7 @@ function drawPlace() {
   const civ = seatCiv(seat), abil = seatAbil(seat);
   note.innerHTML = `<b>${SYM[civ.sym]} ${esc(civ.n)}</b>` +
     (abil ? ` · <span class="pl-abil" title="${esc(abilEffect(abil, st.cfg))}">${esc(abil.n)}</span>` : '') +
-    ' · ' + T('Lage %s von %s', st.o + 1, TRI_ROT.length) + ' · ' +
-    (st.cell == null ? T('Hauptstadt auf ein markiertes Feld tippen')
-      : T('Hauptstadt gesetzt – „Fertig", wenn es passt')) +
+    (st.cell == null ? ' · ' + T('Hauptstadt auf ein markiertes Feld tippen') : '') +
     // Legende nur, wenn überhaupt ein Feld rot umrandet ist
     ((opts.dominated || []).length
       ? ` <span class="pl-dom">${T('Rot umrandet: ein anderes Feld bringt von etwas mehr und von nichts weniger.')}</span>` : '') +
@@ -167,7 +165,7 @@ function placeWorldView() {
   const seat = placeSeatNow();
   const { ordered, startIdx } = seatingOrder(st.cfg);
   const reihe = ordered.slice(startIdx).concat(ordered.slice(0, startIdx));
-  let h = `<p class="sub">${T('Die Reiche in Zugfolge')}</p>` + civRowsHTML(reihe.map(pl => ({
+  let h = civRowsHTML(reihe.map(pl => ({
     x: pl, self: !!seat && st.cfg.players.indexOf(pl) === seat.idx,
   })), null);
   if (st.cfg.events)
@@ -183,13 +181,10 @@ function placeWorldView() {
     for (const lvl of [1, 2, 3]) {
       const pool = poolOf(V, lvl);
       if (!pool.length) continue;
-      h += `<p class="sub" style="margin-top:10px">${T('Weltwunder im Stapel, Stufe %s', lvl)}</p>`;
       h += '<div class="karten">' + pool.map(k => WONDER_BY_KEY[k]).map(w =>
         `<div class="tech avail">${karteInnen(w.n, w.lvl, w.e)}</div>`).join('') + '</div>';
     }
   }
-  if (!st.cfg.events && !st.cfg.wonders)
-    h += `<p class="sub">${T('Dieses Spiel läuft ohne Ereignisse und ohne Weltwunder.')}</p>`;
   modal(T('Welt'), h);
 }
 function plTap(r, c) {

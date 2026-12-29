@@ -73,36 +73,31 @@ function techBoardHTML(S, pi, opts) {
 }
 /* Fenster mit dem Bogen, so breit, wie seine Felder brauchen (Klasse `tisch`, css/style.css).
    `von` { S, pi }: wessen Bogen es ist, wo es die Partie noch nicht gibt (Legephase, Fähigkeitswahl) – für die
-   Vorschau (js/ui/vorschau.js); sonst das Reich am Zug. */
+   Vorschau (js/ui/vorschau.js); sonst das Reich am Zug. Dessen Bogen beginnt unter der Kopfzeile (Klasse `unter`,
+   v124, Anweisung des Autors): Bevölkerung, Vorrat und Macht bleiben sichtbar, und ihre Knöpfe gehen weiter (boot.js). */
 let bogenVon = null;
 function bogenFenster(titel, html, von) {
   modal(titel, html);
   bogenVon = von || null;
   $('overlay').classList.add('wide', 'tisch');
+  $('overlay').classList.toggle('unter', !von);
   $('overlay').style.setProperty('--felder', $('ov-body').querySelector('.bogen').style.getPropertyValue('--felder'));
 }
+// Ist der Technologiebogen der laufenden Partie offen?
+const bogenOffen = () => $('overlay').classList.contains('show') && $('overlay').classList.contains('unter');
 function techModal() {
   endFoundMode();
   const pi = S.cur;
-  // Nur die kleine Legende mit zwei Beispielmarken – der erklärende Absatz darüber ist
-  // raus, er stand in jeder Ansicht im Weg.
-  const bsp = S.players.find((pl, i) => i !== pi && !pl.dead);
-  let grid = bsp
-    ? `<p class="sub owner-legend">
-         ${ownerMark(civOf(bsp), 'hat', false)} <span>${T('hat sie erforscht')}</span>
-         ${humanCount(S) > 1
-        ? `${ownerMark(civOf(bsp), 'kann', false)} <span>${T('könnte sie erforschen')}</span>` : ''}
-       </p>`
-    : '';
-  grid += techBoardHTML(S, pi);
   /* Freie Forschung, Rückschau und Kopieren (Spionage, Kundschafterei, Internet) standen bis
      v86 hier unter dem Bogen – seit v87 leben sie unter „Fähigkeiten" (abilSheet), mit der
      Zahl an der Leiste, wenn etwas davon gratis offen ist. */
   const layout = `<div class="tech-layout">
     <aside class="tech-aside">${yieldOverview(S, pi)}</aside>
-    <div class="tech-main">${grid}</div>
+    <div class="tech-main">${techBoardHTML(S, pi)}</div>
   </div>`;
-  bogenFenster(T('Technologien · %s Wissenschaft verfügbar', available(S, pi, 'sci')), layout);
+  // Der Titel ist, was sich ausgeben lässt – mit den Münzen, die einspringen, also mehr als in der Kopfzeile (v122);
+  // der englische Wortlaut kommt vom Autor (v123)
+  bogenFenster(T('%s Wissenschaft insgesamt', available(S, pi, 'sci')), layout);
   $('ov-body').scrollTop = ui.bogenY || 0;
   $('ov-body').querySelectorAll('[data-tech]').forEach(b => b.onclick = () => {
     const e = mitForschung(S.cur, () => doResearch(S, S.cur, b.dataset.tech));   // v116: das Popup
@@ -134,7 +129,7 @@ function bogenAufdecken(pi) {
     return t && neu.includes(rolledKey(t.f, t.age)) && !has(S.players[pi], t.k);
   }).sort((x, y) => TECH_BY_KEY[x.dataset.tk].c - TECH_BY_KEY[y.dataset.tk].c);
   if (!karten.length) return;
-  // Bis dahin sieht jede Karte aus wie vorher, auch ihr Preis: „8🔬 2🪙" steht nur auf einer erforschbaren (costText)
+  // Bis dahin sieht jede Karte aus wie vorher, auch ihr Preis: mit Münzen dazu steht er nur auf einer erforschbaren (costText)
   const danach = karten.map(el => {
     const karte = el.firstElementChild, preis = karte.querySelector('.c'), neu = [karte.className, preis.innerHTML];
     el.classList.add('zu');
@@ -183,9 +178,9 @@ function powerSheet() {
   [1, 5, maxN].forEach((n, i) => {
     if (n <= 0 || (i === 2 && maxN <= 5)) return;
     h += `<button class="opt" data-n="${n}" data-label="+${n} Macht"${n > maxN ? ' disabled' : ''}><span>${T('+%s Macht', n)}</span>
-      <span class="cost">${costText({ coins: n * price }, `${n * price}🪙`, payOpts(S, pi))}</span></button>`;
+      <span class="cost">${costText({ coins: n * price }, n * price + yIcon(2), payOpts(S, pi))}</span></button>`;
   });
-  sheet(h, { power: true });
+  sheet(h, { power: true, neu: powerSheet });
   if (!ui.powerView) { ui.powerView = true; redraw(); }
   $('sheet-body').querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
     if (!lehrDarf('macht')) return;     // Erstes Spiel, Stufe 3 (v117): Macht ohne Armee einmal abgelehnt
@@ -200,11 +195,11 @@ function powerSheet() {
    „Erträge" (der zeigte dasselbe wie der Gründungsmodus).
    · die eigene Zivilisationsfähigkeit (im Marathon beide) mit Wirkung; die aktiven zum
      Auslösen: Freie Forschung und Rückschau – bis v86 unten im Technologiebogen,
-   · kostenlose Technologien aus Wundern (Bibliothek, Oxford, Raumfahrt): das Fenster dazu
-     geht weiter von selbst auf, hier bleiben sie greifbar, wenn man es geschlossen hat,
    · Wachsen in allen Städten: kostenlos (Dampfmaschine, bis v114 Verbundwerkstoffe) und bezahlt, mit dem, was
      tatsächlich abgeht – die Abkürzung, damit man nicht jede Stadt einzeln antippt,
    · Sklaverei in allen Städten, solange sie nicht obsolet ist,
+   · kostenlose Technologien aus Wundern (Bibliothek, Oxford, Raumfahrt): das Fenster dazu
+     geht weiter von selbst auf, hier bleiben sie greifbar, wenn man es geschlossen hat,
    · Kopieren: Spionage, Kundschafterei, Internet – bis v86 im Technologiebogen.
    Die Zahl an der Leiste zählt die ARTEN kostenloser Aktionen, die gerade gehen
    (freeActions); dieselben Knöpfe sind im Blatt hervorgehoben (.opt.free). Entschieden
@@ -228,11 +223,11 @@ function abilSheet(oben) {
   const weg = (act, w, fn) => {
     const id = 'f' + (handlers.length + 1) + Math.random().toString(36).slice(2, 6);
     const name = esc(TECH_BY_KEY[w.k].n), frei = !w.coins;
-    const preis = frei ? T('gratis') : costText({ coins: w.coins }, `${w.coins}🪙`);
+    const preis = frei ? T('gratis') : costText({ coins: w.coins }, w.coins + yIcon(2));
     handlers.push([id, fn]);
     return `<button class="way${frei ? ' free' : ''}" id="${id}" data-label="${frei ? 'Gratis kopieren' : 'Kopieren'}" ` +
-      `data-act="${act}" title="${name}" aria-label="${name}: ${esc(preis)}" ${available(S, pi, 'coins') < w.coins ? 'disabled' : ''}>` +
-      `${esc(preis)}</button>`;
+      `data-act="${act}" title="${name}" aria-label="${name}: ${frei ? preis : T('%s Münzen', w.coins)}" ${available(S, pi, 'coins') < w.coins ? 'disabled' : ''}>` +
+      `${preis}</button>`;
   };
   const kopf = t => rows.push(`<h4 class="abil-h">${t}</h4>`);
   const notiz = t => rows.push(`<p class="sub abil-note">${t}</p>`);
@@ -246,13 +241,15 @@ function abilSheet(oben) {
     if (futterZuerst()) return;           // v120: mit Gentechnik oder Massenmedien erst ein Defizit decken
     abilSheet();
   };
-  // Sammelaktion: dazu ein Satz, wie viele Städte es waren
+  // Sammelaktion: dazu ein Satz, wie viele Städte es waren – leer, wenn er nichts sagt, was man nicht sieht (v122)
   const alle = (fn, satz) => () => {
     const r = fn();
     redraw();
-    if (r.done) toast(satz(r)); else toast(commonReason(r.why) || T('Nicht möglich.'));
+    const text = r.done ? satz(r) : commonReason(r.why) || T('Nicht möglich.');
+    if (text) toast(text);
     abilSheet();
   };
+  const gewachsen = x => x.done === x.of ? '' : T('Gewachsen: %s von %s Städten.', x.done, x.of);
   const staedte = n => n === 1 ? T('1 Stadt') : T('%s Städte', n);
   // Unterzeile einer Sammelaktion: alle, ein Teil (samt häufigstem Grund für den Rest) oder keine
   const sammelSub = (r, zusatz) => {
@@ -301,50 +298,43 @@ function abilSheet(oben) {
       const offen = p.incomeNowUsed == null, y = income(S, pi);
       knopf('Einkommen sofort einsammeln', 'einkommen', T('Einkommen sofort einsammeln'),
         offen ? T('einmal je Partie, zusätzlich zum Einkommen zu Zugbeginn') : T('In Runde %s eingesammelt.', p.incomeNowUsed),
-        offen ? [y.sci, y.food, y.coins].map((n, i) => '+' + Math.max(0, n) + Y_ICON[i]).join(' ') : '—',
+        offen ? [y.sci, y.food, y.coins].map((n, i) => '+' + Math.max(0, n) + yIcon(i)).join(' ') : '—',
         tu(() => collectIncomeNow(S, pi)), !offen, true);
     }
   });
-  // im Ersten Spiel bis Stufe 3 (v117) hat niemand eine – dort steht dazu nichts
-  if (!abils.length && faehigkeitenAn(S)) notiz(T('Bots haben keine Fähigkeit'));
 
-  // 2 kostenlose Technologien aus Wundern
-  const pick = freePick(p), fp = freePickOptions(S, pi);
-  if (pick && fp.length) {
-    kopf(T('Kostenlose Technologie'));
-    notiz(esc(pick.why) + ' · ' + T('Noch %s kostenlose Technologie(n).', pick.n));
-    fp.forEach(t => knopf('Kostenlose Technologie', 'wunder:' + t.k, esc(t.n), techSub(t), '',
-      tu(() => useFreePick(S, pi, t.k)), false, true, t.k));
-  }
-
-  // 3 Wachstum in allen Städten – kostenlos (Dampfmaschine, bis v114 Verbundwerkstoffe) und bezahlt;
-  //   ohne Wachstum (Erstes Spiel, Stufe 1 – v117) nicht
-  if (wachstumAn(S)) kopf(T('Wachstum'));
+  /* 2 Wachstum in allen Städten – kostenlos (Dampfmaschine, bis v114 Verbundwerkstoffe) und bezahlt;
+     ohne Wachstum (Erstes Spiel, Stufe 1 – v117) nicht. Seit v122 (Anweisung des Autors) ohne Überschrift, wie die
+     Sklaverei: die Knöpfe sagen es selbst. Was eine braucht – eine Liste von Technologien –, steht darunter. */
   if (wachstumAn(S) && has(p, GROW_FREE_TECH)) {
     const r = growAllPlan(S, pi, 'free');
     knopf('Alle Städte kostenlos wachsen', 'wachsen:gratis', T('Alle Städte kostenlos wachsen'),
-      sammelSub(r, TECH_BY_KEY[GROW_FREE_TECH].n), '',
-      alle(() => growAll(S, pi, 'free'), x => x.done === x.of ? T('Alle Städte sind gewachsen.')
-        : T('Gewachsen: %s von %s Städten.', x.done, x.of)), !r.done, r.done > 0);
+      sammelSub(r, TECH_BY_KEY[GROW_FREE_TECH].n), '', alle(() => growAll(S, pi, 'free'), gewachsen), !r.done, r.done > 0);
   }
   if (wachstumAn(S)) {
     const r = growAllPlan(S, pi, 'paid');
-    const preis = `${r.price.food}🌾 ${r.price.coins}🪙`;
+    const preis = `${r.price.food}${yIcon(1)} ${r.price.coins}${yIcon(2)}`;
     knopf('Alle Städte wachsen', 'wachsen:bezahlt', T('Alle Städte wachsen'), sammelSub(r),
-      r.done ? paidText(r.price, r.paid, preis) : '—',
-      alle(() => growAll(S, pi, 'paid'), x => x.done === x.of ? T('Alle Städte sind gewachsen.')
-        : T('Gewachsen: %s von %s Städten.', x.done, x.of)), !r.done);
+      r.done ? paidText(r.price, r.paid, preis) : '—', alle(() => growAll(S, pi, 'paid'), gewachsen), !r.done);
   }
 
-  // 4 Sklaverei in allen Städten (nicht mehr, sobald sie obsolet ist)
+  // 3 Sklaverei in allen Städten (nicht mehr, sobald sie obsolet ist)
   if (slaveryUsable(p)) {
-    kopf(esc(TECH_BY_KEY.sklaverei.n));
     const st = citiesOf(S, pi), why = st.map(c => sacrificeError(S, pi, c)).filter(Boolean);
     const r = { done: st.length - why.length, of: st.length, why };
     knopf('In allen Städten opfern', 'opfern', T('In allen Städten opfern'),
-      sammelSub(r, r.done ? T('je 1 Bevölkerung') : ''), r.done ? '+' + r.done * SLAVERY_COINS + '🪙' : '—',
+      sammelSub(r, r.done ? T('je 1 Bevölkerung') : ''), r.done ? '+' + r.done * SLAVERY_COINS + yIcon(2) : '—',
       alle(() => sacrificeAll(S, pi), x => T('Geopfert: %s Bevölkerung, +%s Münzen.', x.done, x.done * SLAVERY_COINS)),
       !r.done);
+  }
+
+  // 4 kostenlose Technologien aus Wundern
+  const pick = freePick(p), fp = freePickOptions(S, pi);
+  if (pick && fp.length) {
+    kopf(T('Kostenlose Technologie'));
+    notiz(esc(pick.why) + ' · ' + T('%s gratis', pick.n));
+    fp.forEach(t => knopf('Kostenlose Technologie', 'wunder:' + t.k, esc(t.n), techSub(t), '',
+      tu(() => useFreePick(S, pi, t.k)), false, true, t.k));
   }
 
   /* 5 Kopieren (v105): Internet, Spionage und Kundschafterei sind je eine Kopie je Runde. Eine
@@ -365,10 +355,15 @@ function abilSheet(oben) {
     });
   }
 
-  sheet(`<h3>${T('Fähigkeiten')}</h3>` + rows.join(''));
+  sheet(`<h3>${T('Fähigkeiten')}</h3>` + rows.join(''), { neu: () => abilSheet() });
   if (oben) $('sheet').scrollTop = 0;
   handlers.forEach(([id, fn]) => { const el = $(id); if (el) el.onclick = fn; });
-  if (wachstumAn(S)) lehrPruefen('wachstum');   // Erstes Spiel (v117): Stufe 2, Wachstum aller Städte
+}
+/* Eine Zeile des Protokolls ohne den Namen des Reichs davor – „Deutschland: …" und „Deutschland erforscht …" –, wo
+   schon eine Überschrift es nennt: Analysebrett (v115), Blatt eines KI- oder Bot-Zugs (v122). */
+function ohneReich(m, name) {
+  const rest = name && m.startsWith(name + ': ') ? m.slice(name.length + 2) : name && m.startsWith(name + ' ') ? m.slice(name.length + 1) : m;
+  return rest === m ? m : rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 /* Protokollzeilen als HTML. Die Würfe, die zu einer Aktion geführt haben, hängen als
    aufklappbares Detail an dieser Aktionszeile: sichtbar ist nur, was passiert ist,
@@ -382,7 +377,7 @@ function rollSummary(rolls) {
   const why = [], seen = new Map();
   for (const l of rolls) {
     const m = /—\s*(.+?)\s*(?:\(\d(?:[–-]\d)?\+?\))?\s*$/.exec(l.m);
-    const w = m ? m[1] : 'Wurf';
+    const w = m ? m[1] : T('Wurf');
     if (!seen.has(w)) { seen.set(w, 1); why.push(w); } else seen.set(w, seen.get(w) + 1);
   }
   const parts = why.slice(0, 3).map(w => seen.get(w) > 1 ? `${w} ×${seen.get(w)}` : w);
@@ -412,6 +407,6 @@ function logHtml(entries) {
   return out.join('');
 }
 function logModal() {
-  modal('Protokoll', logHtml(S.log.slice(-260)));
+  modal(T('Protokoll'), logHtml(S.log.slice(-260)));
   const b = $('ov-body'); b.scrollTop = b.scrollHeight;
 }

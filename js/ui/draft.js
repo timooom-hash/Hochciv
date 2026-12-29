@@ -26,7 +26,6 @@ function startMarathon(cfg) {
   const V = draftView(cfg);          // dieselbe Partie, noch ohne Fähigkeiten
   draftState = { cfg, V, D: draftNew(V, seed + 1) };
   $('dr-title').textContent = T('Marathon · Fähigkeiten draften');
-  $('dr-note').hidden = false;
   show('screen-draft');
   draftAdvance();
 }
@@ -43,26 +42,23 @@ function drawDraft() {
   const capCur = cur != null ? capitalOf(V, cur) : null;
   drawMap($('dr-map'), V.map, { state: V, tutHl: capCur ? [[capCur.r, capCur.c]] : [] });
   const name = i => { const c = civOf(V.players[i]); return `${SYM[c.sym]} <b>${esc(c.n)}</b>`; };
-  $('dr-note').innerHTML = draftDone(D)
-    ? T('Alle haben gewählt – die Partie kann beginnen.')
-    : T('%s wählt Fähigkeit %s von 2 (Wahl %s von %s, Schlangenreihenfolge).', name(cur),
-      D.picks[cur].length + 1, D.at + 1, D.order.length);
+  // Wer wählt, steht oben – seine Zeile unten in der Liste ist oft nicht im Bild
+  $('dr-note').hidden = draftDone(D);
+  $('dr-note').innerHTML = draftDone(D) ? '' : T('%s wählt Fähigkeit %s von 2.', name(cur), D.picks[cur].length + 1);
   const opts = cur != null ? draftOptions(D, cur) : [];
-  $('dr-pool').innerHTML = draftDone(D) ? '' : `<p class="sub">${T('Zur Wahl')}</p>` +
-    D.pool.map(id => abilCardHTML(id, V, opts.includes(id))).join('');
-  // Reiche in Zugfolge: gewählte Fähigkeiten, Startertrag der Hauptstadt, Starttechnologien
+  $('dr-pool').innerHTML = draftDone(D) ? '' : D.pool.map(id => abilCardHTML(id, V, opts.includes(id))).join('');
+  /* Die Reiche nummeriert in Zugfolge (seit v122 ohne Beschriftungen, wie bei der Fähigkeitswahl unten): gewählte
+     Fähigkeiten, Startertrag der Hauptstadt (ohne Fähigkeiten), Starttechnologien */
   const reihe = V.players.map((_, k) => (V.startIdx + k) % V.players.length);
-  $('dr-players').innerHTML = `<p class="sub">${T('Reiche in Zugfolge')}</p>` + reihe.map(i => {
-    const p = V.players[i], y = income(V, i);
+  $('dr-players').innerHTML = reihe.map((i, n) => {
+    const p = V.players[i], y = income(V, i), picks = D.picks[i] || [];
     const techs = TECHS.filter(t => p.avail[t.k] && techActive(V, t)).map(t => t.n).join(', ') || '—';
-    const picks = p.kind === 'bot' ? T('Bot – ohne Fähigkeiten')
-      : D.picks[i].length ? D.picks[i].map(id => esc(abilById(id).n)).join(' · ') : T('noch keine Fähigkeit');
     return `<div class="dr-pl${i === cur ? ' now' : ''}">
-      <h4>${name(i)}${kindTag(p) ? `<small>${esc(kindTag(p))}</small>` : ''}
+      <h4>${n + 1}. ${name(i)}${kindTag(p) ? `<small>${esc(kindTag(p))}</small>` : ''}
         <button class="btn small ghost" data-bogen="${i}">${T('Bogen')}</button></h4>
-      <p class="dr-picks">${picks}</p>
-      <p>${T('Hauptstadt im ersten Zug, ohne Fähigkeiten: %s', fmtY([y.sci, y.food, y.coins]))}</p>
-      <p>${T('Starttechnologien: %s', esc(techs))}</p></div>`;
+      ${picks.length ? `<p class="dr-picks">${picks.map(id => esc(abilById(id).n)).join(' · ')}</p>` : ''}
+      <p>${fmtY([y.sci, y.food, y.coins])}</p>
+      <p>${esc(techs)}</p></div>`;
   }).join('');
   $('dr-go').hidden = !draftDone(D);
   $('dr-pool').querySelectorAll('[data-ab]').forEach(b => b.onclick = () => draftChoose(b.dataset.ab));
@@ -79,8 +75,7 @@ function draftChoose(id) {
 // Der Technologiebogen eines Reichs, wie er zu Beginn aussieht – mit den Kosten des Marathons
 function draftTechView(i) {
   const V = draftState.V;
-  bogenFenster(T('%s · Starttechnologien', civOf(V.players[i]).n),
-    `<p class="sub">${T('Ausgewürfelt vor dem Draft – im Spiel steht genau das hier. Kosten ohne Fähigkeiten.')}</p>` + techBoardHTML(V, i, { plain: true }), { S: V, pi: i });
+  bogenFenster(T('%s · Starttechnologien', civOf(V.players[i]).n), techBoardHTML(V, i, { plain: true }), { S: V, pi: i });
 }
 function draftGo() {
   const st = draftState;

@@ -12,14 +12,18 @@
    `anim` (v95; v94 hatte das Häkchen `noAnim`): 'langsam' (ab Werk), 'schnell' oder 'aus'
    (wieder als Blatt mit „Weiter"). Ein von v94 gespeichertes `noAnim: true` wird zu 'aus'.
    `names` (v115, Anweisung des Autors): Stadtnamen auf der Karte – ab Werk an, umschaltbar im
-   Spielmenü (☰) neben den Animationen. */
+   Spielmenü (☰) neben den Animationen.
+   `tipp` (v122): der Hinweis zum Überspringen stand schon einmal da (tippGesehen, js/ui/turns.js).
+   `zurueck` (v123): der Hinweis, dass „Rückgängig" nur im Tutorial geht (lehrZurueck, js/ui/lehrgang.js). */
 const PREF_KEY = 'hochciv.prefs';
 const ANIM_STUFEN = ['langsam', 'schnell', 'aus'];
-const prefs = { anim: 'langsam', names: true };
+const prefs = { anim: 'langsam', names: true, tipp: false, zurueck: false };
 function loadPrefs() {
   const o = load(PREF_KEY) || {};
   prefs.anim = ANIM_STUFEN.includes(o.anim) ? o.anim : o.noAnim ? 'aus' : 'langsam';
   prefs.names = o.names !== false;
+  prefs.tipp = !!o.tipp;
+  prefs.zurueck = !!o.zurueck;
 }
 function setAnim(k) {
   prefs.anim = ANIM_STUFEN.includes(k) ? k : 'langsam';

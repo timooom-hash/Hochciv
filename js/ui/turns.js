@@ -36,6 +36,14 @@ function sicher(was, fn) {
    nicht – lädt die App mitten im Nachspiel neu, steht der Zug wie vor dem Zugende da (bzw. das
    Bot-Blatt). COMBAT_MS = 0 (smoke.js) spielt nichts nach und ruft `weiter` sofort. */
 let COMBAT_MS = 1000;
+/* „Tippen auf die Karte überspringt" braucht man einmal (v122, Anweisung des Autors – bis v121 stand es unter
+   jeder Aktion von KI und Bots, in einer Partie zu viert gut 200-mal): nur beim ersten Nachspiel auf diesem Gerät,
+   danach merkt es sich das (prefs.tipp). */
+function tippGesehen() {
+  if (prefs.tipp) return;
+  prefs.tipp = true;
+  store(PREF_KEY, prefs);
+}
 function playCombat(kaempfe, weiter) {
   if (!kaempfe || !kaempfe.length || COMBAT_MS <= 0) return weiter(false);
   ui.combat = { kaempfe, i: 0, weiter, timer: null };
@@ -46,7 +54,7 @@ function playCombat(kaempfe, weiter) {
   if (kaempfe.length > 1) {
     const t = $('toast');
     clearTimeout(t._t);
-    t.textContent = T('%s Kämpfe – Tippen auf die Karte überspringt', kaempfe.length);
+    t.textContent = T(prefs.tipp ? '%s Kämpfe' : '%s Kämpfe – Tippen auf die Karte überspringt', kaempfe.length);
     t.classList.remove('anim');                           // kam direkt nach den Szenen eines Zugs (v94)
     t.classList.add('unten', 'show');
   }
@@ -64,7 +72,7 @@ function combatDraw() {
   const k = ui.combat, f = k.kaempfe[k.i];
   drawMap($('map'), S.map, {
     state: Object.assign({}, S, f.snap), turn: -1,
-    fight: Object.assign({ caption: combatCaption(f, k.i, k.kaempfe.length) }, f),
+    fight: Object.assign({ caption: combatCaption(f) }, f),
   });
 }
 function combatNext() {
@@ -79,6 +87,7 @@ function endCombat() {
   if (!k) return;
   clearTimeout(k.timer);
   ui.combat = null;
+  if (k.kaempfe.length > 1) tippGesehen();
   // Den Hinweis ausblenden; nach unten gehört er erst wieder, wenn er ganz weg ist (sonst
   // spränge er beim Ausblenden nach oben). Ein Toast gleich danach holt ihn selbst nach oben.
   const t = $('toast');
@@ -89,14 +98,12 @@ function endCombat() {
   lockBar();
   k.weiter(true);
 }
-// Was unter den Werten steht: welcher Kampf, wievielter, und wie er ausgeht
-function combatCaption(f, i, n) {
-  const was = f.art === 'flanke' ? T('Flanke') : T('Stadt');
-  const aus = f.art === 'flanke' ? (f.sieg ? T('Armee zerstört') : T('hält'))
+// Was unter den Werten steht: wie der Kampf ausgeht (bis v121 davor, welcher und der wievielte)
+function combatCaption(f) {
+  return f.art === 'flanke' ? (f.sieg ? T('Armee zerstört') : T('hält'))
     : f.genommen ? (f.zerstoert ? T('Stadt zerstört') : T('erobert'))
       : f.sieg ? T('Belagerung %s/2', f.zug)
         : f.gebrochen ? T('Belagerung gebrochen') : T('hält');
-  return `${was} ${i + 1}/${n} · ${aus}`;
 }
 /* ------------------------------------------------ Züge von KI und Bots nachspielen (v94)
    Wunsch des Autors: wie beim Kampf, aber für alles, was KI und Bots tun – kein Blatt mehr zum
@@ -176,6 +183,7 @@ function endAnim() {
   if (!a) return;
   clearTimeout(a.timer);
   ui.anim = null;
+  tippGesehen();
   forschSchliessen(true);               // v116: ein Popup der Szene geht mit
   animVorrat(null);                     // die Marken am Vorrat weg (v96) …
   if (S) hudStand();                    // … und die Zahlen wieder vom Spielstand – auch beim Überspringen
@@ -194,7 +202,7 @@ function animCaption() {
   const t = $('toast');
   clearTimeout(t._t);
   t.innerHTML = `<b><i class="anim-dot" style="background:${civ.color}"></i>${esc(animText(s, wer))}</b>` +
-    `<small>${esc(T('Tippen auf die Karte überspringt'))} · ${a.i + 1}/${a.szenen.length}</small>`;
+    (prefs.tipp ? '' : `<small>${esc(T('Tippen auf die Karte überspringt'))}</small>`);
   t.classList.add('unten', 'anim', 'show');
 }
 /* Eine Szene auf der Karte (v94). Die Felder sind schon golden (drawMap, unter den Figuren);
@@ -277,9 +285,8 @@ function atomZeigen(r, c, weg) {
   setTimeout(() => g.remove(), dauer + 60);
   return true;
 }
-/* Zugende mit Resten (v109, Anweisung des Autors): ein Fenster, einmal je Zug – der Vorrat, der am
-   Zugende verfiele (beginTurn ersetzt ihn durch das Einkommen), und wofür er noch reicht; offene
-   kostenlose Aktionen; die Hinweise aus pendingWarnings. „Zug beenden" beendet, „Zurück" und ✕
+/* Zugende mit Resten (v109, Anweisung des Autors): ein Fenster, einmal je Zug – was noch ginge, bezahlt oder
+   kostenlos (seit v122 in einem Satz, ohne den Vorrat aus der Kopfzeile), und die Hinweise aus pendingWarnings. „Zug beenden" beendet, „Zurück" und ✕
    lassen weiterspielen – danach beendet die Leiste in diesem Zug ohne Frage. Die Namen sind die
    der Knöpfe, über die es geht. Bis v108 gab es nur den Hinweis auf eine wartende kostenlose
    Armee, als Meldung mit „Nochmal tippen zum Bestätigen". */
@@ -289,17 +296,11 @@ const KAUF_NAME = {
 };
 const FREI_NAME = {
   forschung: 'Freie Forschung', rueckschau: 'Rückschau', wunder: 'Kostenlose Technologie',
-  wachstum: 'Kostenlos wachsen', internet: 'Technologien kopieren',
+  wachstum: 'Kostenlos wachsen', internet: 'Technologien kopieren', felder: 'Feld beanspruchen',
 };
 function endTurnAsk(warn, rest) {
-  const R = P(S).res;
-  const vorrat = ['sci', 'food', 'coins'].map((k, i) => R[k] > 0 ? `${YIELD_ICON[i]} ${R[k]}` : '').filter(Boolean).join(' · ');
-  const saetze = [], kauf = rest.kaufbar.map(k => T(KAUF_NAME[k]));
-  // Was nichts kostet (Forschung für 0, Wachstum einer kleinen Stadt), zählt zu „noch offen"
-  if (vorrat && kauf.length) saetze.push(T('%s verfallen am Zugende – genug für: %s.', vorrat, kauf.join(', ')));
-  const offen = (vorrat ? [] : kauf).concat(rest.frei.map(k => T(FREI_NAME[k])));
-  if (offen.length) saetze.push(T('Noch offen: %s.', offen.join(', ')));
-  modal(T('Zug beenden?'), saetze.concat(warn).map(s => `<p>${s}</p>`).join('') +
+  const offen = rest.kaufbar.map(k => T(KAUF_NAME[k])).concat(rest.frei.map(k => T(FREI_NAME[k])));
+  modal(T('Zug beenden?'), (offen.length ? [T('Noch möglich: %s.', offen.join(', '))] : []).concat(warn).map(s => `<p>${s}</p>`).join('') +
     `<div class="ask"><button class="btn" id="end-back">${T('Zurück')}</button>` +
     `<button class="btn primary" id="end-ok">${T('Zug beenden')}</button></div>`);
   $('end-back').onclick = closeModal;
@@ -393,7 +394,8 @@ function weiterNachAuto() {
 // Das Blatt eines Bot- oder KI-Zugs: was er getan hat, und „Weiter"
 function botSheet(p, sinceSeq) {
   redraw();
-  const entries = logSince(S, sinceSeq);
+  // Das Reich nennt der Titel, die Runde die Kopfzeile (v122)
+  const entries = logSince(S, sinceSeq).map(l => Object.assign({}, l, { m: ohneReich(l.m, civOf(p).n) }));
   const lines = entries.length
     ? logHtml(entries)
     : `<div class="logline info">${T('Keine Aktionen in dieser Runde.')}</div>`;
@@ -402,8 +404,7 @@ function botSheet(p, sinceSeq) {
      muss nicht erst ans Ende eines langen Blatts scrollen. Beide machen dasselbe. Das Blatt
      beginnt oben – sonst bliebe die Scrollstelle des vorigen Blatts stehen, und der obere
      Knopf wäre gerade dann außer Sicht. */
-  sheet(`<div class="bot-head"><div><h3>${civOf(p).n} (${p.kind === 'ki' ? T('KI') : T('Bot')})</h3>` +
-    `<p class="sub">${T('Runde %s', S.round)}</p></div>` +
+  sheet(`<div class="bot-head"><h3>${civOf(p).n} (${p.kind === 'ki' ? T('KI') : T('Bot')})</h3>` +
     `<button class="btn small primary" id="bot-next-top">${T('Weiter')}</button></div>${lines}
     <button class="btn wide" id="bot-next">${T('Weiter')}</button>`);
   $('sheet').classList.add('locked');

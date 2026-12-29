@@ -164,12 +164,12 @@ function gameOver(zurueck) {
        „Nochmal spielen". Nach der letzten Stufe bleibt es bei „Nochmal spielen". */
     weiter = S.lehr && LEHR_STUFEN.includes(S.lehr.stufe + 1) ? S.lehr.stufe + 1 : 0;
     const vorn = !(weiter && gewonnen);           // „Nochmal spielen" hervorgehoben und oben
-    // Kapitel (v120): das nächste ist erst nach einem Sieg freigeschaltet – sonst ausgegraut
-    const zu = weiter && !gewonnen && !lehrFrei(weiter);
+    // Kapitel: vor dem ersten Sieg im vorigen ist das nächste ausgegraut, aber spielbar (v123, lehrDran)
+    const grau = weiter && !gewonnen && !lehrDran(weiter);
     // Die Stufe der nächsten Partie steht im Knopf (v102): nach einem Sieg eine schwerer
     nochmal = `<button class="btn${vorn ? ' primary' : ''} wide" id="go-again">${T('Nochmal spielen · %s', name(neu))}</button>`;
     if (weiter) {
-      const knopf = `<button class="btn${vorn ? '' : ' primary'} wide" id="go-next"${zu ? ' disabled' : ''}>${T('Weiter · %s', esc(lehrTitel(weiter)))}</button>`;
+      const knopf = `<button class="btn${vorn ? '' : ' primary'} wide${grau ? ' grau' : ''}" id="go-next">${T('Weiter · %s', esc(lehrTitel(weiter)))}</button>`;
       nochmal = vorn ? nochmal + knopf : knopf + nochmal;
     }
   }

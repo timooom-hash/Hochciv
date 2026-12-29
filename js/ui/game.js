@@ -50,6 +50,7 @@ function redraw() {
   // noch nicht gewechselt – so gespeichert, käme der Kampf nach dem Neuladen ein zweites Mal.
   if (!ui.combat) saveGame();
   if (anAktiv()) anPanel();      // Analysebrett (v115): Liste und Knöpfe
+  lehrZurueckKnopf();            // „Rückgängig" im Tutorial (v123)
   lehrPruefen();                 // Erstes Spiel (v117): was jetzt zu erklären ist
 }
 /* Die Zahlen der Kopfzeile: Runde und Bevölkerung, Vorrat und Macht des Reichs am Zug. Seit v96
@@ -97,7 +98,6 @@ function toggleFoundMode() {
   if (an) ui.army = null;
   closeSheet();
   redraw();
-  if (an) toast(T('Feld für die neue Stadt antippen'));
 }
 /* Wechsel zwischen Menschen am selben Gerät (v102): das Zeichen des Reichs am Zug pulsiert
    einmal (style.css, .civ-chip.pulse). */
@@ -133,6 +133,13 @@ function tapHex(r, c) {
   if (S.over || isAuto(P(S))) return;
   if (futterZwang()) return foodSheet();      // erst versorgen (v120)
   ui.powerView = false;                 // ein Feld antippen beendet die Machtansicht
+  /* Ein Tipp auf eine angewählte Armee wählt sie wieder ab (v122, Anweisung des Autors): die, die gerade ziehen
+     soll, ebenso wie eine, deren Blatt offen ist */
+  if (ui.army ? ui.army.r === r && ui.army.c === c : armeeBlatt(r, c)) {
+    ui.army = null; ui.sel = null;
+    closeSheet(); redraw();
+    return;
+  }
   if (ui.army) {
     const army = ui.army;
     const e = moveArmy(S, army, r, c);
@@ -146,12 +153,14 @@ function tapHex(r, c) {
   ui.sel = [r, c]; redraw();
   openTile(r, c);                       // seit v120 dasselbe Blatt im Gründungsmodus und ohne ihn
 }
+// Steht das Blatt der Armee auf diesem Feld offen? (openTile schreibt das Feld an ihren Titel)
+const armeeBlatt = (r, c) => $('sheet').classList.contains('open') && !!$('sheet-body').querySelector(`[data-armee="${r}/${c}"]`);
 function mp(a) { return T('Bewegung %s', LANG === 'de' ? String(a.mp).replace('.', ',') : String(a.mp)); }
-const Y_ICON = ['🔬', '🌾', '🪙'];
-const fmtY = y => y.map((n, i) => n + Y_ICON[i]).join(' ');
+const fmtY = y => y.map((n, i) => n + yIcon(i)).join(' ');
 /* Kosten am Knopf (v82, Wunsch des Autors). Ab Werk steht dort, was TATSÄCHLICH abgeht:
-   Gründen für 10 Nahrung mit 8 im Vorrat zeigt „8🌾 4🪙", weil die fehlenden 2 Nahrung
-   in Münzen bezahlt werden. Gerechnet von costPaid – derselben Rechnung, mit der
+   Gründen für 10 Nahrung mit 8 im Vorrat zeigt 8 Nahrung und 4 Münzen, weil die fehlenden 2 Nahrung
+   in Münzen bezahlt werden. Zurück kommt HTML: hinter jeder Zahl ihr Zeichen (yIcon, v123).
+   Gerechnet von costPaid – derselben Rechnung, mit der
    bezahlt wird (Gilden, England, Alchemie, Bürgerkrieg … stecken also schon drin).
    `alt` ist der Text, der bis v81 dastand. Er bleibt, wenn
    · nichts umgetauscht wird (dann sind beide gleich, und Knöpfe wie Kacheln behalten ihr
@@ -161,7 +170,6 @@ const fmtY = y => y.map((n, i) => n + Y_ICON[i]).join(' ');
    Reihenfolge: erst die Arten des Preises, dann was einspringt.
    Im Technologiebogen nur auf Kacheln, die man jetzt erforschen könnte – auf den übrigen
    wäre die Rechnung hypothetisch. Die Karte im Gründungsmodus zeigt weiter den Preis. */
-const COST_ICON = { sci: '🔬', food: '🌾', coins: '🪙' };
 function costText(cost, alt, opts) {
   if (!S || S.over) return alt;
   return paidText(cost, costPaid(S, S.cur, cost, opts), alt);
@@ -174,13 +182,10 @@ function paidText(cost, paid, alt) {
   const eigen = COST_ORDER.filter(k => cost[k] > 0);
   if (COST_ORDER.every(k => (paid[k] || 0) === (cost[k] || 0))) return alt;
   const reihe = eigen.concat(['food', 'coins', 'sci'].filter(k => !eigen.includes(k)));
-  const text = reihe.filter(k => paid[k] > 0).map(k => paid[k] + COST_ICON[k]).join(' ') || alt;
-  // Erstes Spiel (v117): Münzen springen zum ersten Mal ein – das erklärt Stufe 1
-  if (paid.coins > 0 && !(cost.coins > 0)) lehrMuenzenGesehen(text);
-  return text;
+  return reihe.filter(k => paid[k] > 0).map(k => paid[k] + yIcon(YIELD_ART[k])).join(' ') || alt;
 }
 const fmtGain = g => [g.sci, g.food, g.coins]
-  .map((n, i) => (n > 0 ? '+' : '') + n + Y_ICON[i]).join(' ');
+  .map((n, i) => (n > 0 ? '+' : '') + n + yIcon(i)).join(' ');
 /* Das Blatt eines freien Felds (v120, Anweisung des Autors) – dasselbe, ob im Gründungsmodus angetippt
    oder nicht; bis v119 waren es zwei. Oben das Gelände, darunter was eine Stadt hier dem Reich einbrächte
    (settleGain: Umland, Fähigkeiten, Wunder und der eine mitessende Bevölkerungspunkt sind darin verrechnet,
@@ -191,7 +196,7 @@ const fmtGain = g => [g.sci, g.food, g.coins]
    selbst steht nur noch als Zeichen auf der Karte des Gründungsmodus. */
 function siedelKopf(r, c) {
   const pi = S.cur, err = foundSiteError(S, pi, r, c);
-  return `<h3>${TERRAIN[terrainAt(S, r, c)].name}<small class="ort">${r}/${c}</small></h3>` +
+  return `<h3>${TERRAIN[terrainAt(S, r, c)].name}</h3>` +
     (isVenice(P(S)) ? '' : err ? `<p class="sub">${err}</p>`
       : `<p class="gewinn">${fmtGain(settleGain(S, pi, r, c))}</p>`);
 }
@@ -221,24 +226,21 @@ function openTile(r, c) {
   };
   let head = '';
   if (city) {
-    const owner = civOf(S.players[city.owner]);
     const wl = (S.wonders || []).filter(w => w.cityId === city.id);
-    // Name der Stadt als Titel (v115), darunter Reich, Hauptstadt, Bevölkerung, Verteidigung – ohne
-    // Armeen (Erstes Spiel, Stufe 1 und 2 – v117) gibt es keinen Kampf, also auch keine Verteidigung
-    head = `<h3>${esc(cityName(city))}</h3>
-      <p class="sub">${owner.n}${city.cap ? ' · ' + T('Hauptstadt') : ''} · ${militaerAn(S)
-        ? T('Bevölkerung %s · Verteidigung %s', city.pop, defenseValue(S, city)) : T('Bevölkerung %s', city.pop)}</p>` +
+    /* Name der Stadt als Titel (v115), darunter ihre Verteidigung – Reich, Hauptstadt und Bevölkerung zeigt die
+       Karte (v122, Anweisung des Autors). Ohne Armeen (Erstes Spiel, Stufe 1 und 2 – v117) gibt es keinen
+       Kampf, also auch keine Verteidigung */
+    head = `<h3>${esc(cityName(city))}</h3>` + (militaerAn(S) ? `<p class="sub">🛡️ ${defenseValue(S, city)}</p>` : '') +
       (wl.length ? `<div class="wlist">${wl.map(w =>
         `<span class="wtag">◈ ${WONDER_BY_KEY[w.k].n} (${T('Stufe %s', w.lvl)})</span>`).join('')}</div>` : '');
     if (city.owner === pi) {
       // ohne Wachstum (Erstes Spiel, Stufe 1 – v117) keine Knöpfe dafür
       if (freeGrowthAvailable(S, pi, city))
-        btn('Kostenlos wachsen', T('auf %s · %s', city.pop + 1, TECH_BY_KEY[GROW_FREE_TECH].n), T('gratis'),
-          act(() => growCity(S, pi, city, 'free')));
+        btn('Kostenlos wachsen', '', '', act(() => growCity(S, pi, city, 'free')));
       const pc = growPrice(S, pi, city);
       const perr = canGrowPaid(S, pi, city);
       if (wachstumAn(S))
-        btn('Bevölkerungswachstum', perr || T('auf %s', city.pop + 1), costText(pc, `${pc.food}🌾 ${pc.coins}🪙`),
+        btn('Bevölkerungswachstum', perr, costText(pc, `${pc.food}${yIcon(1)} ${pc.coins}${yIcon(2)}`),
           act(() => growCity(S, pi, city, 'paid')), !!perr);
       if (S.wo) {
         const wcost = wonderCost(S, pi);
@@ -246,7 +248,7 @@ function openTile(r, c) {
         const any = availableWonders(S).some(w => !canBuildWonder(S, pi, city, w.k));
         btn('Weltwunder bauen', full ? T('diese Stadt hat schon zwei Wunder')
           : any ? T('%s/2 in dieser Stadt', wondersInCity(S, city).length)
-            : T('nichts baubar (Münzen oder Stufenregel)'), costText({ coins: wcost }, `${wcost}🪙`),
+            : T('nichts baubar (Münzen oder Stufenregel)'), costText({ coins: wcost }, wcost + yIcon(2)),
           () => wonderSheet(city), full || !any);
       }
       const ac = armyCost(S, pi);
@@ -254,20 +256,18 @@ function openTile(r, c) {
       const civil = payOpts(S, pi).foodOk;
       // ohne Armeen (Erstes Spiel, Stufe 1 und 2 – v117) kein Knopf dafür
       if (militaerAn(S))
-        btn('Armee bauen', civil ? T('Bürgerkrieg: auch mit Nahrung zahlbar')
-          : T('muss die Stadt noch verlassen'), costText({ coins: ac }, `${ac}🪙`, payOpts(S, pi)),
+        btn('Armee bauen', civil ? T('Bürgerkrieg: auch mit Nahrung zahlbar') : '', costText({ coins: ac }, ac + yIcon(2), payOpts(S, pi)),
           act(() => buildArmy(S, pi, city)),
           available(S, pi, 'coins', payOpts(S, pi)) < ac || !!armyAt(S, r, c));
       if (slaveryUsable(p))
-        btn('Bevölkerung opfern', city.sacrificed === S.round ? T('diese Runde schon geopfert') : TECH_BY_KEY.sklaverei.n, '+' + SLAVERY_COINS + '🪙',
+        btn('Bevölkerung opfern', city.sacrificed === S.round ? T('diese Runde schon geopfert') : '', '+' + SLAVERY_COINS + yIcon(2),
           act(() => sacrifice(S, pi, city)),
           city.pop < 2 || city.sacrificed === S.round);
       /* Armee in der Stadt: derselbe Knopf wie auf freiem Feld (v103, Anweisung des Autors – bis
-         v102 „Armee hier bewegen" und „Diese Armee bewegen"). Darunter steht nur noch, was gilt
-         („muss die Stadt noch verlassen"), nicht mehr, was der Knopf tut. */
+         v102 „Armee hier bewegen" und „Diese Armee bewegen"). Dass sie noch hinaus muss, sagt das
+         Zugende, wenn man es vergisst (blockingIssues; v122, Anweisung des Autors). */
       if (army && army.owner === pi)
-        btn('Armee bewegen', army.born === S.round ? T('muss die Stadt noch verlassen') : '', mp(army),
-          () => armeeWaehlen(army), army.mp <= 0);
+        btn('Armee bewegen', '', mp(army), () => armeeWaehlen(army), army.mp <= 0);
     } else if (militaerAn(S)) {                       // ohne Armeen (Erstes Spiel, v117) kein Angriff
       const atk = attackersOn(S, pi, city);           // die Armeen selbst: Legion (v111) je Armee
       const sk = S.sieges[pi + '|' + city.id] || 0;
@@ -276,7 +276,7 @@ function openTile(r, c) {
     }
   } else if (army) {
     const owner = civOf(S.players[army.owner]);
-    head = `<h3>${T('Armee')} · ${owner.n}</h3><p class="sub">${T('Angriffswert %s', armyPower(S, army))} · ${mp(army)}</p>`;
+    head = `<h3 data-armee="${r}/${c}">${T('Armee')} · ${owner.n}</h3><p class="sub">${T('Angriffswert %s', armyPower(S, army))} · ${mp(army)}</p>`;
     if (army.owner === pi)
       btn('Armee bewegen', army.halted ? T('Kontrollzone – hält bis zum nächsten Zug') : '', '',
         () => armeeWaehlen(army), army.mp <= 0);
@@ -285,7 +285,7 @@ function openTile(r, c) {
     // Venedig gründet nie (v111) – dort steht der Knopf gar nicht erst
     if (!isVenice(p)) {
       const cost = foundCost(S, pi, r, c), platz = !foundSiteError(S, pi, r, c), err = canFound(S, pi, r, c);
-      btn('Stadt gründen', '', !platz || cost === Infinity ? '—' : err ? `<span class="knapp">${cost}🌾</span>` : costText({ food: cost }, cost + '🌾'),
+      btn('Stadt gründen', '', !platz || cost === Infinity ? '—' : err ? `<span class="knapp">${cost}${yIcon(1)}</span>` : costText({ food: cost }, cost + yIcon(1)),
         () => {
           const e = foundCity(S, pi, r, c);
           if (e) return toast(e);
@@ -328,24 +328,23 @@ function openTile(r, c) {
       // Nichts baubar – trotzdem anzeigen, damit der Grund sichtbar ist.
       btn(lvl >= 1 ? 'Eisenbahn bauen' : 'Straße bauen',
         lvl >= 2 ? T('hier liegt schon eine Eisenbahn') : T('Eisenbahn noch nicht erforscht'),
-        '–🪙', () => { }, true);
+        '–' + yIcon(2), () => { }, true);
     } else ziele.forEach(z => {
       btn(z === 2 ? 'Eisenbahn bauen' : 'Straße bauen',
         // die Zuschläge aus der Regel (seit v96 Eisenbahn +4, bis v95 +2); ohne Armeen (Erstes Spiel, v117) keine Bewegung
         !militaerAn(S) ? T('Handelsroute +%s', z === 2 ? TRADE_RAIL_BONUS : TRADE_ROAD_BONUS)
           : z === 2 ? T('Bewegung 1/10 Punkt · Handelsroute +%s', TRADE_RAIL_BONUS) : T('Bewegung ½ Punkt · Handelsroute +%s', TRADE_ROAD_BONUS),
-        costText({ coins: roadPrice(S, pi, r, c, z) }, roadPrice(S, pi, r, c, z) + '🪙'),
+        costText({ coins: roadPrice(S, pi, r, c, z) }, roadPrice(S, pi, r, c, z) + yIcon(2)),
         () => doRoad(r, c, z), available(S, pi, 'coins') < roadPrice(S, pi, r, c, z));
     });
   }
-  sheet(head + rows.join(''));
+  sheet(head + rows.join(''), { neu: () => openTile(r, c) });
   handlers.forEach(([id, fn]) => { const el = $(id); if (el) el.onclick = fn; });
-  if (city && city.owner === pi) lehrPruefen('wachstum');   // Erstes Spiel (v117): Stufe 2, das eigene Stadtblatt
 }
 // Eine eigene Armee anwählen: das nächste Feld ist ihr Ziel – ein offener Gründungsmodus endet damit (v120)
 function armeeWaehlen(army) {
   ui.army = army; ui.mode = null;
-  closeSheet(); redraw(); toast(T('Zielfeld antippen'));
+  closeSheet(); redraw();
 }
 function doRoad(r, c, ziel) {
   // Die Zielstufe kommt vom Knopf. Der Preis wird von buildRoad frisch bestimmt –
@@ -355,7 +354,7 @@ function doRoad(r, c, ziel) {
   const target = ziel || roadTarget(S, S.cur, r, c);
   if (!target) return toast(T('Hier lässt sich nichts weiter bauen.'));
   const e = buildRoad(S, S.cur, r, c, target);
-  toast(e || (target === 2 ? T('Eisenbahn gebaut') : T('Straße gebaut')));
+  if (e) toast(e);                                // gebaut: das sieht man auf der Karte
   redraw();
   openTile(r, c);
 }
@@ -396,12 +395,11 @@ function ownerMarks(S, techKey, pi) {
 /* Kompakte Ertragsübersicht (Inspiration: Ozymandias). Je Geländetyp ein farbiger
    Punkt, Feldanzahl und der Beitrag zu Wissenschaft/Nahrung/Münzen; darunter die
    Bevölkerung und die Gesamtsumme. Zeigt das Einkommen des laufenden Zugs. */
-const YIELD_ICON = ['🔬', '🌾', '🪙'];
 const TERRAIN_GLYPH = { G: '🌿', W: '🌲', B: '⛰️', F: '💧', M: '🌊', I: '🏝️' };
 const SUM_COLOR = '#6b5d47';           // ∑ – auch beim Einkommen je Reich in der Welt (v109)
 // Wissenschaft, Nahrung, Münzen als Zellen; eine Null als Punkt
 const yieldCells = y => y.map((n, i) => n
-  ? `<span class="yv"><span class="yi">${YIELD_ICON[i]}</span>${n}</span>`
+  ? `<span class="yv">${yIcon(i)}${n}</span>`
   : `<span class="yv zero">·</span>`).join('');
 function yieldRow(label, glyph, color, count, y, opts = {}) {
   return `<div class="yrow ${opts.cls || ''}">

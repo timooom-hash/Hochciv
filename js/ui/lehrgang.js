@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Required Notice: Copyright 2026 Thomas Pantle
 /* js/ui/lehrgang.js – Erstes Spiel (v117 als „Alternatives Tutorial", seit v118 hinter „Erstes Spiel";
-   Anweisungen des Autors): die Seite mit den vier Stufen – seit v120 „Kapitel 1: …“ bis „Kapitel 4: …“, eines
-   nach dem anderen freigeschaltet –, die Erklärungen als Popup und ihre Bilder. Aufbau und Karte: js/lehrgang.js, die Regeln der Stufen:
+   Anweisungen des Autors): die Seite mit den vier Stufen – seit v120 „Kapitel 1: …“ bis „Kapitel 4: …“ –,
+   die Erklärungen als Popup und ihre Bilder. Aufbau und Karte: js/lehrgang.js, die Regeln der Stufen:
    LEHR_REGELN in js/data.js. Teil der Oberfläche; alle Skripte teilen einen globalen Gültigkeitsbereich,
    die Reihenfolge steht in index.html (die einzige Liste).
 
@@ -10,15 +10,11 @@
    gespeichert wie jede Partie: wer fortsetzt, sieht Gezeigtes nicht noch einmal), mit „OK" zu schließen.
    Stehen mehrere an, kommen sie nacheinander. Gezeigt wird nur im eigenen Zug – nicht, solange ein Zug
    oder Kampf nachgespielt wird, nicht nach dem Spielende und nicht auf dem Analysebrett.
-   · Stufe 1: zu Beginn Rahmen und Auftrag (eine zweite Stadt); beim ersten „Stadt gründen" Kosten und
-     Erträge; beim ersten Technologiebogen das Forschen; sobald ein Preis zum ersten Mal Münzen enthält,
-     der Umtausch 2:1; im ersten Zug, sobald es für nichts mehr reicht, „Zug beenden" (Rückfrage beim
-     Autor: nur im ersten Zug); nach dem ersten Zug der Abschluss
-   · Stufe 2: zu Beginn Wachstum, Wirtschaftssieg (geprüft am Rundenende, v120) und neue Technologien; beim ersten Blatt mit Wachstum
-     (eigene Stadt oder „Fähigkeiten") Wachstumskosten und Nahrungsgrenze
-   · Stufe 3: zu Beginn der Kampf (mit zwei Bildern), der Militärsieg und das dritte Feld; nach der ersten
-     Armee Präsenz und Macht; Macht ohne Armee wird beim ersten Mal abgelehnt; nach dem ersten Angriff
-     auf eine eigene Stadt die Lage, nach der ersten Flanke gegen eine eigene Armee, was geschah
+   · Stufe 1 bis 3 beginnen mit Fenstern, die es in Animationen zeigen (js/ui/lehrkapitel.js; Stufe 3 seit v123, 1 und 2
+     seit v124, Anweisungen des Autors). In Stufe 1 und 2 steht dort alles – bis v123 kamen die Erklärungen als Popups
+     mit Text, zum Teil erst beim ersten Gründen, Forschen, Preis in Münzen, Wachsen und am Zugende
+   · Stufe 3 danach: nach der ersten Armee Präsenz und Macht; Macht ohne Armee wird beim ersten Mal abgelehnt; nach dem
+     ersten Angriff auf eine eigene Stadt die Lage, nach der ersten Flanke gegen eine eigene Armee, was geschah
    · Stufe 4: vor dem Legen Fähigkeiten, Legen und „Welt"; danach das vierte Feld
    · Stufe 2 bis 4: jede neue Technologie der Stufe beim ersten Erforschen – im Popup „Forschung
      sichtbar" (v116), das dann stehen bleibt (Rückfrage beim Autor: ein Popup): Name, die Animation als
@@ -27,7 +23,7 @@ const LEHR_KEY = 'hochciv.lehr';          // auf dem Gerät: { gewonnen: [Stufen
 let LEHR_RUHE_MS = 250;                    // so lange nimmt „OK" nach dem Öffnen keinen Tipp an; Tests: 0
 
 /* ------------------------------------------------------------------ Seite und Start */
-let lehrSitzung = [];                     // dieselben, falls das Gerät nichts merken kann (privater Modus) – sonst bliebe Kapitel 2 dort zu
+let lehrSitzung = [];                     // dieselben, falls das Gerät nichts merken kann (privater Modus)
 function lehrGewonnen() {
   const o = (typeof load === 'function' && load(LEHR_KEY)) || {};
   return LEHR_STUFEN.filter(n => lehrSitzung.includes(n) || (Array.isArray(o.gewonnen) && o.gewonnen.includes(n)));
@@ -41,17 +37,16 @@ function lehrGewonnenMerken(stufe) {
 // Die Namen der Stufen – wie der Autor sie genannt hat; Stufe 3 und 4 heißen wie ihr Feld
 const lehrName = n => n === 1 ? T('Forschung und Expansion') : n === 2 ? T('Wachstum und Wirtschaftssieg') : FIELDS[n - 1];
 const lehrTitel = n => T('Kapitel %s: %s', n, lehrName(n));
-/* Freigeschaltet (v120, Anweisung des Autors): zu Beginn nur Kapitel 1, jedes weitere, sobald das davor
-   gewonnen ist (Rückfrage beim Autor: abgeschlossen heißt gewonnen, wie der Haken). Wer eines schon
-   gewonnen hat – bis v119 waren alle frei wählbar –, behält es. */
-const lehrFrei = n => n === 1 || lehrGewonnen().some(g => g === n || g === n - 1);
+/* An der Reihe: zu Beginn Kapitel 1, jedes weitere, sobald das davor gewonnen ist (Rückfrage beim Autor:
+   abgeschlossen heißt gewonnen, wie der Haken); wer eines schon gewonnen hat, für den bleibt es das. Die übrigen
+   sind ausgegraut, aber spielbar (v123, Anweisung des Autors – von v120 bis v122 waren sie gesperrt). */
+const lehrDran = n => n === 1 || lehrGewonnen().some(g => g === n || g === n - 1);
 /* Die Seite hinter „Erstes Spiel" (seit v118 nur sie): die vier Kapitel untereinander, ohne Unterzeilen;
-   gewonnene mit Haken (Rückfrage beim Autor), noch nicht freigeschaltete ausgegraut (v120). Wer sie
-   schließt, steht wieder, wo er war. */
+   gewonnene mit Haken (Rückfrage beim Autor). Wer sie schließt, steht wieder, wo er war. */
 function lehrSeite() {
   const fertig = lehrGewonnen();
-  modal(T('Erstes Spiel'), `<div class="lehr-wahl">${LEHR_STUFEN.map(n =>
-    `<button class="btn" data-lehr="${n}"${lehrFrei(n) ? '' : ' disabled'}><span>${esc(lehrTitel(n))}${fertig.includes(n) ? ' <span class="lehr-ja">✓</span>' : ''}</span></button>`).join('')}</div>`);
+  modal('', `<div class="lehr-wahl">${LEHR_STUFEN.map(n =>
+    `<button class="btn${lehrDran(n) ? '' : ' grau'}" data-lehr="${n}"><span>${esc(lehrTitel(n))}${fertig.includes(n) ? ' <span class="lehr-ja">✓</span>' : ''}</span></button>`).join('')}</div>`);
   $('ov-body').querySelectorAll('[data-lehr]').forEach(b => b.onclick = () => startLehr(+b.dataset.lehr));
 }
 /* Eine neue Partie der Stufe – von der Seite (gegen die leichte KI), mit „Nochmal spielen" und „Weiter" am
@@ -78,7 +73,8 @@ const lehrL = () => ui.lehr || (ui.lehr = { queue: [], offen: null, schon: new S
 function lehrWill(id) {
   return !lehrL().schon.has(id) && !(S && S.lehr && S.lehr.gesehen[id]);
 }
-// it = { id, titel?, html, bilder?: { name: (el, lauf, still) => … }, persist? (ab Werk ja), nachher? }
+/* it = { id, titel?, farbe?, html, bilder?: { name: (el, lauf, still) => … }, persist? (ab Werk ja), nachher? } –
+   oder statt html `schritte`: ein Popup zum Blättern (js/ui/lehrfenster.js) */
 function lehrPopup(it) {
   const L = lehrL();
   if (L.schon.has(it.id) || (it.persist !== false && S && S.lehr && S.lehr.gesehen[it.id])) return false;
@@ -96,25 +92,37 @@ function lehrZeigen() {
   const box = $('lpop'), still = forschStill() || prefs.anim === 'aus';
   forschTakt(box);
   box.querySelector('.lpop-titel').innerHTML = it.titel || '';
-  const inhalt = box.querySelector('.lpop-inhalt');
-  inhalt.innerHTML = it.html;
-  inhalt.scrollTop = 0;
-  L.lauf = { timer: [], raf: 0, seit: Date.now() };
-  inhalt.querySelectorAll('[data-bild]').forEach(el => {
-    const f = it.bilder && it.bilder[el.dataset.bild];
-    if (f) f(el, L.lauf, still);
-  });
+  reichKarte(box.querySelector('.lpop-karte'), it.farbe);
+  box.classList.toggle('fenster', !!it.schritte);
+  box.classList.toggle('still', still);
+  if (!it.schritte) {
+    const inhalt = box.querySelector('.lpop-inhalt');
+    inhalt.innerHTML = it.html;
+    inhalt.scrollTop = 0;
+    $('lpop-ok').textContent = T('OK');
+    L.lauf = { timer: [], raf: 0, seit: Date.now() };
+    inhalt.querySelectorAll('[data-bild]').forEach(el => {
+      const f = it.bilder && it.bilder[el.dataset.bild];
+      if (f) f(el, L.lauf, still);
+    });
+  }
   box.dataset.lehr = it.id;
   box.classList.remove('los');
-  box.classList.toggle('still', still);
   box.hidden = false;
+  if (it.schritte) lfSchritt(0);            // erst jetzt: es misst seine Sprechblase
   void box.offsetWidth;                    // Startwerte stehen, erst dann beginnen die Übergänge
   box.classList.add('los');
   L.seit = Date.now();
 }
+const lehrRuhe = L => !L.offen || Date.now() - L.seit < LEHR_RUHE_MS;     // ein nachlaufender Tipp der Aktion selbst
 function lehrOk() {
   const L = lehrL(), it = L.offen;
-  if (!it || Date.now() - L.seit < LEHR_RUHE_MS) return;   // ein nachlaufender Tipp der Aktion selbst
+  if (lehrRuhe(L)) return;
+  if (it.schritte && L.schritt < it.schritte.length - 1) return lfSchritt(L.schritt + 1);
+  lehrSchliessen();
+}
+function lehrSchliessen() {
+  const L = lehrL(), it = L.offen;
   L.offen = null;
   lehrBildAus(L);
   $('lpop').hidden = true;
@@ -138,6 +146,59 @@ function lehrAus() {
 }
 function lehrInit() {
   $('lpop-ok').onclick = lehrOk;
+  $('lpop-zurueck').onclick = () => { const L = lehrL(); if (!lehrRuhe(L) && L.schritt > 0) lfSchritt(L.schritt - 1); };
+  $('lpop-zu').onclick = () => { if (!lehrRuhe(lehrL())) lehrSchliessen(); };
+  $('hud-undo').onclick = lehrZurueck;
+}
+
+/* ------------------------------------------------------------------ Rückgängig (v123, Anweisung des Autors)
+   Ein Pfeil in der Kopfzeile, links neben der Weltbevölkerung – nur im Tutorial. Jeder Tipp nimmt die letzte eigene
+   Aktion zurück, auch „Zug beenden" samt dem Zug der KI danach – und so auch ein verlorenes oder gewonnenes Ende;
+   gemerkt ist dafür der Spielstand vor jeder Aktion (HIST_DAVOR, js/analyse.js), solange die App offen ist. Der Zufall
+   steckt im Spielstand (S.seed): Wer dasselbe noch einmal tut, bekommt dieselben Würfel. Gezeigte Erklärungen bleiben
+   gezeigt. Beim allerersten Tipp auf dem Gerät sagt ein Popup, dass es das nur im Tutorial gibt; mit „OK" geht es
+   dann zurück. */
+const LEHR_ZURUECK_MAX = 150;
+HIST_DAVOR = (X, name) => {
+  // Das Zugende sind zwei Aktionen: Kampf (finishTurn) und Zugwechsel – zurück geht es vor den Kampf
+  if (!X.lehr || X !== S || isAuto(P(X)) || name === 'advanceTurn') return null;
+  const stand = JSON.stringify(X);
+  return () => {
+    const L = ui.zurueck || (ui.zurueck = []);
+    L.push(stand);
+    if (L.length > LEHR_ZURUECK_MAX) L.shift();
+  };
+};
+const lehrZurueckKann = () => !!(S && S.lehr && (S.over || !isAuto(P(S))) && !anAktiv() &&
+  !ui.anim && !ui.combat && !ui.botLock && ui.zurueck && ui.zurueck.length);
+function lehrZurueckKnopf() {
+  const b = $('hud-undo');
+  b.hidden = !(S && S.lehr) || anAktiv();
+  b.disabled = !lehrZurueckKann();
+}
+function lehrZurueck() {
+  if (!lehrZurueckKann()) return;
+  if (prefs.zurueck) return lehrRueckgaengig();
+  lehrPopup({
+    id: 'zurueck', persist: false, html: lehrP(T('Rückgängig machen geht nur im Tutorial.')),
+    nachher: () => { prefs.zurueck = true; store(PREF_KEY, prefs); lehrRueckgaengig(); },
+  });
+}
+function lehrRueckgaengig() {
+  const { round, lehr } = S, blatt = ui.blatt;
+  forschSchliessen(true);
+  S = JSON.parse(ui.zurueck.pop());
+  Object.assign(S.lehr.gesehen, lehr.gesehen);
+  histZiel(S);
+  // Ausgewählt ist nichts mehr, nach „Zug beenden" fragt das Spiel wieder, und der Bogen deckt Neues wieder auf
+  Object.assign(ui, { army: null, confirmedEnd: false, bogen: null });
+  bogenMerken(S.cur);
+  if (!blatt || S.round !== round) ui.sel = null;
+  redraw();
+  // Das offene Blatt zeigt gleich den Stand davor; eines aus dem nächsten Zug geht zu. Der offene Bogen bleibt (v124)
+  if (blatt && S.round === round) blatt(); else closeSheet();
+  if (bogenOffen()) techModal();
+  futterZuerst();
 }
 
 /* ------------------------------------------------------------------ Wann was kommt
@@ -149,37 +210,16 @@ function lehrAktiv() {
     $('screen-game').classList.contains('show') && S.cur === lehrIch());
 }
 const lehrIch = () => S.players.findIndex(p => p.kind === 'human');
-const lehrBogenOffen = () => $('overlay').classList.contains('show') && !!$('ov-body').querySelector('.tech-layout');
-const lehrFensterOffen = () => $('overlay').classList.contains('show') || $('sheet').classList.contains('open');
-// Reicht es diesen Zug für nichts mehr? Dieselbe Prüfung wie „Zug beenden?" (unspent, v109)
-function lehrNichtsMehr() {
-  const r = unspent(S, S.cur);
-  return !r.kaufbar.length && !r.frei.length;
-}
-function lehrPruefen(anlass) {
+function lehrPruefen() {
   if (!lehrAktiv()) return;
-  const st = S.lehr.stufe, L = lehrL(), me = S.cur;
+  const st = S.lehr.stufe, me = S.cur;
   if (S.round === 1 && lehrWill('start' + st)) lehrPopup(LEHR_ANFANG[st]());
-  if (st === 1) {
-    if (S.round >= 2 && lehrWill('weiter1')) lehrPopup(lehrWeiter1());
-    if (ui.mode === 'found' && lehrWill('gruenden1')) lehrPopup(lehrGruenden1());
-    if (lehrBogenOffen() && lehrWill('forschung1')) lehrPopup(lehrForschung1());
-    if (L.muenzen && lehrWill('muenzen1')) lehrPopup(lehrMuenzen1(L.muenzen));
-    if (S.round === 1 && !L.offen && !L.queue.length && lehrWill('zugende1') && !lehrFensterOffen() && lehrNichtsMehr())
-      lehrPopup(lehrZugende1());
-  }
-  if (st === 2 && anlass === 'wachstum' && lehrWill('wachstum2')) lehrPopup(lehrWachstum2());
   if (st === 3) {
     if (armiesOf(S, me).length && lehrWill('armee3')) lehrPopup(lehrArmee3());
     const o = S.lehr.offen || {};
     if (o.angriff3 && lehrWill('angriff3')) lehrPopup(lehrAngriff3(o.angriff3));
     if (o.flanke3 && lehrWill('flanke3')) lehrPopup(lehrFlanke3(o.flanke3));
   }
-}
-/* Ein Preis zeigt zum ersten Mal Münzen, wo der Preis selbst keine hat (paidText, js/ui/game.js) – etwa
-   „3🌾 2🪙" beim Gründen. Gemerkt wird der Preis; das Popup kommt nach dem Zeichnen (lehrPruefen). */
-function lehrMuenzenGesehen(text) {
-  if (S && S.lehr && S.lehr.stufe === 1 && !S.lehr.gesehen.muenzen1 && lehrAktiv()) lehrL().muenzen = text;
 }
 /* Vor dem Kauf von Macht (powerSheet, js/ui/sheets.js) – bisher die einzige Aktion, die das Erste Spiel
    ablehnen kann (Stufe 3): Macht ohne Armee beim ersten Mal – außer mit Burgenbau, dann verteidigt die Macht. */
@@ -235,7 +275,7 @@ function lehrTechPopups(pi, keys, A, B) {
     const t = TECH_BY_KEY[k];
     if (!t || !LEHR_TECH[k]) continue;
     lehrPopup({
-      id: 'tech:' + k, titel: `<i style="background:${civ.color}"></i>${esc(t.n)}`,
+      id: 'tech:' + k, titel: `<i style="background:${civ.color}"></i>${esc(t.n)}`, farbe: civ.color,
       html: `<div class="lpop-bild" data-bild="b"></div>${LEHR_TECH[k](A, B2, pi)}`,
       bilder: {
         b: (el, lauf, still) => k === 'rad' || k === 'eisenbahn' ? lehrBildStrasse(el, k === 'eisenbahn', civ)
@@ -310,7 +350,7 @@ const LEHR_TECH = {
   kundschafterei: () => lehrP(T('Einmal je Runde kannst du eine Technologie kopieren, die ein anderes Reich hat – %s (unter „Fähigkeiten“).', lehrKopie('kundschafterei'))),
   spionage: () => lehrP(T('Einmal je Runde kannst du eine Technologie kopieren, die ein anderes Reich hat – %s (unter „Fähigkeiten“).', lehrKopie('spionage'))),
   internet: () => lehrP(T('Einmal je Runde kannst du eine Technologie kopieren, die ein anderes Reich hat – %s (unter „Fähigkeiten“).', lehrKopie('internet'))),
-  buerokratie: () => lehrP(T('Deine Hauptstadt bringt das Doppelte – samt ihrem Umland und den Handelsrouten.')),
+  buerokratie: () => lehrP(T('Deine Hauptstadt bringt das Doppelte – samt Umland, Handelsrouten, Ökologie, Gentechnik und beanspruchten Feldern.')),
   kartografie: () => lehrP(T('Neue Städte kosten nichts mehr für die Entfernung zur Hauptstadt.')),
   theologie: (A, B, pi) => lehrSchwelle(A, B, pi),
   un: (A, B, pi) => lehrSchwelle(A, B, pi),
@@ -366,75 +406,17 @@ function lehrSchwelle(A, B, pi) {
 }
 
 /* ------------------------------------------------------------------ Die Popups der Stufen */
-// Wer du bist: „von Griechenland", „des Wikingerreichs" – je Grundreich, damit der Satz in beiden Sprachen stimmt
-const LEHR_VOLK = {
-  griechenland: () => T('von Griechenland'), england: () => T('von England'),
-  russland: () => T('von Russland'), wikinger: () => T('des Wikingerreichs'),
-};
 const lehrIchCiv = () => civOf(S.players[lehrIch()]);
 const lehrErCiv = () => civOf(S.players.find(p => p.kind !== 'human' && p.kind !== 'barbar') || S.players[1]);
 const LEHR_ANFANG = {
-  1: () => {
-    const k = S.players[lehrIch()].civ, volk = LEHR_VOLK[k] ? LEHR_VOLK[k]() : civOf(S.players[lehrIch()]).n;
-    return {
-      id: 'start1', html: lehrP(T('Du bist das Oberhaupt %s und führst dein Volk von der Steinzeit bis zur Singularität.', esc(volk)),
-        T('Gründe als Erstes eine zweite Stadt.')),
-    };
-  },
-  2: () => ({
-    id: 'start2', html: lehrP(
-      T('Deine Städte können jetzt wachsen: einmal je Zug um 1 Bevölkerung. Jede Bevölkerung bringt 1 Wissenschaft und 1 Münze, isst aber 1 Nahrung.'),
-      T('Neu ist der Wirtschaftssieg: mehr als %s der Weltbevölkerung, <b>wenn die Runde endet</b> – also nach dem Zug deines Gegners, nicht nach deinem.', victoryOption(S, S.players[lehrIch()]).label),
-      T('Im Technologiebogen warten außerdem neue Technologien – entdecke sie und probiere sie aus.')),
-  }),
-  3: () => {
-    const ich = lehrIchCiv(), er = lehrErCiv();
-    return {
-      id: 'start3',
-      html: lehrP(T('Armeen kämpfen am Ende des Zugs ihres Reichs.')) +
-        '<div class="lpop-bild" data-bild="stadt"></div>' +
-        lehrP(T('<b>Gegen Städte:</b> Jede Armee neben einer gegnerischen Stadt greift mit der Macht ihres Reichs an. Ist der Angriff größer als die Verteidigung – die Bevölkerung plus die Macht jeder verteidigenden Armee daneben, in der Hauptstadt doppelt –, ist die Stadt belagert. Gewinnst du zweimal in Folge, gehört sie dir.')) +
-        '<div class="lpop-bild" data-bild="flanke"></div>' +
-        lehrP(T('<b>Gegen Armeen:</b> Stehen zwei deiner Armeen auf gegenüberliegenden Seiten einer gegnerischen Armee und ist deine Macht größer als die ihres Reichs, wird sie zerstört – sie ist flankiert.'),
-          T('Eroberst du die gegnerische Hauptstadt, gewinnst du sofort: der Militärsieg.'),
-          T('Der Technologiebogen hat jetzt ein drittes Feld: %s. Viel Glück!', FIELDS[2])),
-      bilder: { stadt: el => lehrBildStadtkampf(el, ich, er), flanke: el => lehrBildFlanke(el, ich, er) },
-    };
-  },
+  // Kapitel 1 bis 3: Fenster mit Animationen (js/ui/lehrkapitel.js) – Kapitel 3 seit v123, Kapitel 1 und 2 seit v124
+  1: () => ({ id: 'start1', schritte: lehrFenster1() }),
+  2: () => ({ id: 'start2', schritte: lehrFenster2() }),
+  3: () => ({ id: 'start3', schritte: lehrFenster3() }),
   4: () => ({
     id: 'start4', html: lehrP(T('Der Technologiebogen hat jetzt sein viertes und letztes Feld: %s. Darin stecken viele Sonderwirkungen – billigere Armeen, eine niedrigere Schwelle für den Wirtschaftssieg, weniger Verlust beim Erobern, Spionage und mehr.', FIELDS[3])),
   }),
 };
-function lehrGruenden1() {
-  const st = [1, 2, 3, 4].map(n => n * (n + 1) / 2);         // Stadtkosten der 2., 3., 4., 5. Stadt (foundCost)
-  return {
-    id: 'gruenden1', html: lehrP(
-      T('Die Zeichen zeigen, was ein Feld bringt: Glühbirne Wissenschaft, Weizen Nahrung, Münze Münzen. Eine Stadt bekommt den Ertrag der sechs Felder um sie herum.'),
-      T('Die Zahl in der Stadt ist der Preis einer neuen Stadt dort, in Nahrung: %s für deine zweite Stadt (danach %s, %s, %s …) plus die Schritte von deiner Hauptstadt. Rot: reicht diesen Zug nicht.', ...st)),
-  };
-}
-function lehrForschung1() {
-  return {
-    id: 'forschung1', html: lehrP(
-      T('Technologien gehören zu einem Feld – hier %s und %s – und zu einem von vier Zeitaltern. Ob eine Technologie verfügbar ist, entscheidet ein Würfel, sobald ihr Zeitalter offen ist: 50 zu 50 – je Feld und Zeitalter aber mindestens eine. Blasse Karten gehören zu einem Zeitalter, das noch zu ist; durchgestrichene sind nicht verfügbar.', FIELDS[0], FIELDS[1]),
-      T('Jedes Feld ist eine Leiter: Deine erste Technologie eines Zeitalters öffnet das nächste Zeitalter in diesem Feld.'),
-      T('Die Technologien hier steigern Erträge: „%s“ heißt, jeder Wald um deine Städte bringt jetzt 1 Wissenschaft. Für dasselbe Gelände und denselben Ertrag zählt nur die beste.', TECH_BY_KEY.mathematik.e)),
-  };
-}
-// In Stufe 1 tauschen Münzen Nahrung und Wissenschaft gleich (2:1) – keine Gilden, keine Computertechnik, keine Fähigkeit
-function lehrMuenzen1(preis) {
-  return {
-    id: 'muenzen1', html: lehrP(T('Fehlt Nahrung oder Wissenschaft, springen Münzen ein: %s Münzen zahlen 1 Nahrung oder 1 Wissenschaft. Das Spiel tauscht von selbst – %s zeigt, was tatsächlich abgeht.',
-      rates(S, S.cur).coinsToFood, `<b>${esc(preis)}</b>`)),
-  };
-}
-const lehrZugende1 = () => ({ id: 'zugende1', html: lehrP(T('Diesen Zug reicht es für nichts mehr. Beende deinen Zug – Übriges verfällt, und der nächste Zug bringt neues Einkommen.')) });
-const lehrWeiter1 = () => ({ id: 'weiter1', html: lehrP(T('Gründe weiter Städte und forsche weiter. Die Singularität bringt dir den Sieg. Viel Glück!')) });
-const lehrWachstum2 = () => ({
-  id: 'wachstum2', html: lehrP(
-    T('Wachsen kostet je Bevölkerung, die die Stadt schon hat, 1 Nahrung und 1 Münze – je größer die Stadt, desto teurer.'),
-    T('Und dein Nahrungseinkommen darf nicht unter 0 fallen: Würde es das, wächst keine Stadt mehr.')),
-});
 function lehrArmee3() {
   const me = lehrIch();
   return {
@@ -473,56 +455,8 @@ function lehrPlatz4() {
   };
 }
 
-/* ------------------------------------------------------------------ Bilder
-   SVG 240 × 104 wie die Bühne von „Forschung sichtbar" (fx…, js/ui/forschung.js), in den Farben der
-   Karte: du in deiner Farbe, der Gegner in seiner. */
-// Eine Plakette wie beim Kampf auf der Karte (fightMarks): Wert in Weiß auf der Farbe des Reichs
-function lehrPlakette(svg, cx, cy, text, farbe) {
-  const w = 18 + 9 * [...text].length;
-  svg.appendChild(svgEl('rect', { x: cx - w / 2, y: cy - 12, width: w, height: 24, rx: 8, fill: farbe, stroke: '#f7f1e0', 'stroke-width': 2 }));
-  fxText(svg, cx, cy + 5.5, text, { gr: 14, farbe: '#fff' });
-}
-function lehrVergleich(svg, cx, cy, a, aCiv, d, dCiv) {
-  lehrPlakette(svg, cx - 38, cy, '⚔️ ' + a, aCiv.color);
-  lehrPlakette(svg, cx + 38, cy, '🛡️ ' + d, dCiv.color);
-  fxText(svg, cx, cy + 7, a > d ? '>' : '≤', { gr: 20 });
-}
-// Das Kampffeld golden, die Felder des Angreifers in seiner Farbe umrandet (wie auf der Karte)
-function lehrFeldRand(svg, x, y, s, farbe, gold) {
-  svg.appendChild(svgEl('polygon', {
-    points: hexPath(HEX * s - (gold ? 0 : 2.5)), transform: `translate(${x},${y})`,
-    fill: gold ? 'rgba(255,214,102,.30)' : 'none', stroke: gold ? '#b8860b' : farbe, 'stroke-width': gold ? 3 : 3.2, 'stroke-linejoin': 'round',
-  }));
-}
-// Gegen eine Stadt: deine Armee neben einer Stadt mit 2 Bevölkerung, 3 gegen 2 – belagert
-function lehrBildStadtkampf(el, ich, er) {
-  const svg = fxBuehne(el), s = 0.85, y = 54, w = s * FX_W3 * HEX, xA = 38, xS = 38 + w;
-  fxFeld(svg, xA, y, 'G', s, { ohne: true });
-  fxFeld(svg, xS, y, 'G', s, { ohne: true });
-  lehrFeldRand(svg, xA, y, s, ich.color, false);
-  lehrFeldRand(svg, xS, y, s, null, true);
-  fxArmee(svg, xA, y, ich, 26);
-  fxStadt(svg, xS, y, er, 2, false, 0.85);
-  // die Plakette der Belagerung an der Stadt (siegeMarks), in der Farbe des Angreifers
-  const m = svgEl('g', { transform: `translate(${xS + 15},${y - 6})` });
-  m.appendChild(svgEl('circle', { r: 7.5, fill: ich.color, stroke: '#f7f1e0', 'stroke-width': 1.6 }));
-  m.appendChild(svgEl('path', { d: 'M-3.6,3.6 L3.9,-3.9 M3.6,3.6 L-3.9,-3.9 M-4.7,1.4 L-1.4,4.7 M4.7,1.4 L1.4,4.7', stroke: '#fff', 'stroke-width': 1.5, 'stroke-linecap': 'round', fill: 'none' }));
-  svg.appendChild(m);
-  lehrVergleich(svg, 176, y, 3, ich, 2, er);
-}
-// Gegen eine Armee: zwei deiner Armeen auf gegenüberliegenden Seiten, 3 gegen 2 – flankiert
-function lehrBildFlanke(el, ich, er) {
-  const svg = fxBuehne(el), s = 0.6, cx = 66, cy = 52;
-  for (const [q, r] of fxBlume(1)) { const [x, y] = fxLage(q, r, s, cx, cy); fxFeld(svg, x, y, 'G', s, { ohne: true }); }
-  const [x1, y1] = fxLage(-1, 0, s, cx, cy), [x2, y2] = fxLage(1, 0, s, cx, cy);
-  lehrFeldRand(svg, x1, y1, s, ich.color, false);
-  lehrFeldRand(svg, x2, y2, s, ich.color, false);
-  lehrFeldRand(svg, cx, cy, s, null, true);
-  fxArmee(svg, cx, cy, er, 22);
-  fxArmee(svg, x1, y1, ich, 22);
-  fxArmee(svg, x2, y2, ich, 22);
-  lehrVergleich(svg, 176, cy, 3, ich, 2, er);
-}
+/* ------------------------------------------------------------------ Bild
+   SVG 240 × 104 wie die Bühne von „Forschung sichtbar" (fx…, js/ui/forschung.js), in den Farben der Karte. */
 /* Straße bzw. Eisenbahn an einem Beispiel: deine Hauptstadt, zwei Felder Weg, eine Stadt – der Weg zieht
    sich Feld für Feld (gezeichnet wie auf der Karte: Straße durchgezogen, Eisenbahn gestrichelt), darunter
    der Preis je Feld, dann an der verbundenen Stadt, was die Handelsroute bringt. */
@@ -540,7 +474,7 @@ function lehrBildStrasse(el, bahn, civ) {
   }
   fxStadt(svg, xs[0], y, civ, 1, true, 0.85);
   fxStadt(svg, xs[3], y, civ, 1, false, 0.85);
-  [xs[1], xs[2]].forEach((x, i) => fxText(fxG(svg, x, y + 36, 'fx-auf', fxSpaeter(i * 160)), 0, 0, (bahn ? 2 : 1) + '🪙', { gr: 12 }));
+  [xs[1], xs[2]].forEach((x, i) => fxWert(fxG(svg, x, y + 36, 'fx-auf', fxSpaeter(i * 160)), 0, 0, bahn ? 2 : 1, 2, { gr: 12 }));
   const n = '+' + (bahn ? TRADE_RAIL_BONUS : TRADE_ROAD_BONUS);
   [0, 1, 2].forEach(j => fxChip(fxG(svg, xs[3] + (j - 1) * 23, y - 42, 'fx-spaet', `animation-delay:calc(var(--danach) + ${j * 80}ms)`), 0, 0, j, n, 9));
 }

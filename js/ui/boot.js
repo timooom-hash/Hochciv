@@ -6,11 +6,13 @@
 /* ------------------------------------------------------------------ Start */
 /* ---------------------------------------------------------------- Sprache
    Der feste Text aus index.html wird beim Start einmal eingesammelt (deutsche Fassung
-   als Schlüssel) und beim Sprachwechsel neu gesetzt. Dynamische Texte laufen ohnehin
+   als Schlüssel) und beim Sprachwechsel neu gesetzt – seit v122 auch title und aria-label (die Kästchen der
+   Kopfzeile sagten beim Zeigen auch englisch „Nahrung"). Dynamische Texte laufen ohnehin
    durch T(); für sie genügt ein Neuzeichnen. */
-let staticText = null;
+let staticText = null, staticAttr = [];
 function collectStatic() {
   staticText = [];
+  staticAttr = ['title', 'aria-label'].flatMap(a => [...document.querySelectorAll(`body [${a}]`)].map(el => [el, a, el.getAttribute(a)]));
   const walk = document.createTreeWalker(document.body, 4 /* NodeFilter.SHOW_TEXT */);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const t = n.nodeValue.trim();
@@ -29,6 +31,7 @@ function applyStaticLang() {
     const neu = T(roh.replace(/\s+/g, ' '));
     n.nodeValue = de.replace(roh, neu);
   });
+  staticAttr.forEach(([el, a, de]) => el.setAttribute(a, T(de)));
 }
 function langRow() {
   const box = $('m-lang');
@@ -77,6 +80,7 @@ function bootTexts() {
 function boot() {
   initLang();
   document.documentElement.lang = LANG;
+  document.querySelectorAll('i[data-y]').forEach(el => { el.innerHTML = yIcon(+el.dataset.y); });      // Kopfzeile (v123)
   collectStatic();
   applyStaticLang();
   langRow();
@@ -148,7 +152,14 @@ function boot() {
   const zurWelt = () => { if (S && !document.body.classList.contains('blocked')) worldModal(); };
   $('hud-civ').onclick = zurWelt;
   $('hud-pop').onclick = zurWelt;
-  $('hud-feed').onclick = () => { if (!isAuto(P(S)) && !S.over && !ui.combat) foodSheet(); };
+  // Oben rechts öffnet die Wissenschaft den Technologiebogen (v122) und die Macht ihr Blatt (v123, Anweisungen des
+  // Autors) – wann immer der Knopf in der Leiste es tut. Der offene Bogen lässt die Kopfzeile frei (v124): Die
+  // Wissenschaft schließt ihn wieder, ein Blatt kommt an seine Stelle – es läge sonst darunter.
+  const wieLeiste = (knopf, fn) => () => { if (!$(knopf).disabled && !document.body.classList.contains('blocked')) fn(); };
+  const statt = blatt => () => { if (bogenOffen()) closeModal(); blatt(); };
+  $('hud-tech').onclick = wieLeiste('a-tech', () => bogenOffen() ? closeModal() : techModal());
+  $('hud-macht').onclick = wieLeiste('a-power', statt(powerSheet));
+  $('hud-feed').onclick = () => { if (!isAuto(P(S)) && !S.over && !ui.combat) statt(foodSheet)(); };
   $('a-end').onclick = endHumanTurn;
   $('g-menu').onclick = () => {
     // Läuft gerade ein Kampf-Nachspiel (v90), ist es damit vorbei – wie mit einem Tipp auf die
@@ -159,7 +170,7 @@ function boot() {
     const stufe = (k, n) => `<button data-anim="${k}"${prefs.anim === k ? ' class="on"' : ''}>${n}</button>`;
     // Stadtnamen auf der Karte (v115): an/aus, gleich sichtbar
     const namen = (an, n) => `<button data-names="${an ? 1 : 0}"${prefs.names === an ? ' class="on"' : ''}>${n}</button>`;
-    modal(T('Menü'), `<button class="btn wide" id="mm-rules">${T('Regeln & Technologien')}</button>
+    modal('', `<button class="btn wide" id="mm-rules">${T('Regeln & Technologien')}</button>
       <button class="btn wide" id="mm-log">${T('Protokoll')}</button>
       <div class="mm-row"><span>${T('Animationen')}</span><div class="seg" id="mm-anim">${stufe('langsam', T('Langsam'))}${stufe('schnell', T('Schnell'))}${stufe('aus', T('Keine'))}</div></div>
       <div class="mm-row"><span>${T('Stadtnamen')}</span><div class="seg" id="mm-names">${namen(true, T('An'))}${namen(false, T('Aus'))}</div></div>
@@ -176,18 +187,18 @@ function boot() {
       $('mm-names').querySelectorAll('[data-names]').forEach(x => x.classList.toggle('on', x === b));
       redraw();
     });
-    $('mm-export').onclick = () => download('hochzeiv-spielstand.json', JSON.stringify(anAktiv() ? AN.ende : S));
+    $('mm-export').onclick = () => download(T('hochzeiv-spielstand.json'), JSON.stringify(anAktiv() ? AN.ende : S));
     $('mm-quit').onclick = () => { store('hochciv.save', null); location.reload(); };
   };
   $('ed-save').onclick = () => {
     customMap = editMap; store('hochciv.map', editMap);
     toast(T('Karte gespeichert')); show('screen-menu');
   };
-  $('ed-export').onclick = () => download('hochzeiv-karte.json', JSON.stringify(editMap, null, 1));
+  $('ed-export').onclick = () => download(T('hochzeiv-karte.json'), JSON.stringify(editMap, null, 1));
   $('ed-import').onclick = () => upload(txt => { editMap = JSON.parse(txt); drawEditor(); toast(T('Karte geladen')); });
   $('ed-reset').onclick = () => { editMap = JSON.parse(JSON.stringify(DEFAULT_MAP)); drawEditor(); };
   $('ed-size').onclick = () => {
-    const r = prompt('Zeilen', editMap.rows.length), c = prompt('Spalten', editMap.rows[0].length);
+    const r = prompt(T('Zeilen'), editMap.rows.length), c = prompt(T('Spalten'), editMap.rows[0].length);
     if (!r || !c) return;
     const R = Math.max(4, Math.min(40, +r)), C = Math.max(4, Math.min(40, +c));
     const out = [];
@@ -260,7 +271,7 @@ function rulesModal() {
     <p class="sub">${T('Spielarten')}</p>
     ${spielartenHtml()}
     <p class="sub">${T('Bewegung, Straßen und Eisenbahn')}</p>
-    <p style="font-size:13px;margin:4px 0">${T('Jede Armee hat je Zug 3 Bewegungspunkte (mit Panzerschiff 6, mit Luftwaffe 9); ein Schritt aufs Nachbarfeld kostet 1. Armeen ziehen nicht auf Städte und nicht auf andere Armeen. Eine Armee, die in einer Stadt entsteht, muss sie im selben Zug verlassen.')}</p>
+    <p style="font-size:13px;margin:4px 0">${T('Jede Armee hat je Zug 3 Bewegungspunkte (mit Panzerschiff 6, mit Luftwaffe 9); ein Schritt aufs Nachbarfeld kostet 1 – oder den Rest, wenn weniger übrig ist. Armeen ziehen nicht auf Städte und nicht auf andere Armeen. Eine Armee, die in einer Stadt entsteht, muss sie im selben Zug verlassen.')}</p>
     <p style="font-size:13px;margin:4px 0">${T('Straßen (ab Rad) und Eisenbahnen (ab Eisenbahn, auch ohne Rad) baust du, indem du ein Feld antippst – auf Land, in deinem Gebiet oder auf herrenlosen Feldern, nicht auf Städten. Straße 1 Münze, Eisenbahn 2 Münzen, auf einer Straße 1.')}</p>
     <p style="font-size:13px;margin:4px 0">${T('Ein Schritt kostet ½, wenn beide Felder mindestens eine Straße haben, und 1/10, wenn beide eine Eisenbahn haben. Ein Stadtfeld zählt als Straße bzw. Eisenbahn, sobald ein Nachbarfeld eine hat. Straßen und Eisenbahnen gehören niemandem – auch gegnerische Armeen fahren darauf.')}</p>
     <p style="font-size:13px;margin:4px 0">${T('Handelsrouten: jede eigene Stadt außer der Hauptstadt, die über einen durchgehenden Weg mit ihr verbunden ist, bringt +%s auf alle drei Erträge – über eine reine Eisenbahn +%s. Gemischte Strecken zählen als Straße. Der Weg darf durch herrenloses und fremdes Gebiet führen; nur eine fremde Stadt unterbricht ihn.', TRADE_ROAD_BONUS, TRADE_RAIL_BONUS)} ${T('Mit Bürokratie zählt das doppelt.')}</p>
@@ -272,7 +283,7 @@ function rulesModal() {
     <p style="font-size:13px;margin:4px 0">${T('Ringe auf der Karte, ein Teilstück je Punkt: in der Farbe des Besitzers seine Verteidigung bzw. sein Machtwert, in fremder Farbe der Angriff bzw. die Flankierer. Überwiegt ein fremder Anteil, läuft die Belagerung bzw. fällt die Armee – bei Gleichstand hält der Verteidiger. Über %s Punkte nur noch als Anteil.', RING_MAX_PUNKTE)}</p>
     <p class="sub">${T('Geländeerträge je Feld')}</p>
     <table style="width:100%;font-size:13px;border-collapse:collapse">
-      <tr style="color:var(--ink-soft);font-size:11px"><th align="left">${T('Feld')}</th><th>🔬</th><th>🌾</th><th>🪙</th></tr>
+      <tr style="color:var(--ink-soft);font-size:11px"><th align="left">${T('Feld')}</th>${[0, 1, 2].map(i => `<th>${yIcon(i)}</th>`).join('')}</tr>
       ${Object.values(TERRAIN).filter(t => !t.off).map(t => `<tr style="border-top:1px solid var(--rule)">
         <td>${t.name}</td>${t.yield.map(n => `<td align="center">${n || '·'}</td>`).join('')}</tr>`).join('')}
       <tr style="border-top:1px solid var(--rule)"><td>${T('Stadt (je Bevölkerung)')}</td>
@@ -287,21 +298,18 @@ function rulesModal() {
     <p style="font-size:13px;margin:4px 0">${T('Kosten 10/20/30/40 … für das 1./2./3./4. Wunder. Stufe 2 muss seltener sein als Stufe 1, Stufe 3 seltener als Stufe 2. Je Stadt zwei Wunder. Ein Wunder der Stufe 3 gewinnt zu Beginn des nächsten Zuges.')}</p>
     <p class="sub">${T('Ereignisse (Erweiterung)')}</p>
     <p style="font-size:13px;margin:4px 0">${T('Zu Rundenbeginn wird gewürfelt: Zeile, dann Spalte. Hart trifft jede Runde, leicht etwa jede zweite. Bots sind nie betroffen.')}</p>
-    <p class="sub">${T('Alle Technologien')}</p>
-    <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px">${T('Kosten links, Wirkung rechts. Verfügbar wird eine Technologie erst, wenn sie ausgewürfelt ist.')}</p>
-    ${oldTreeShown() ? `<p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px">${T('In dieser Partie gilt noch der alte Techtree.')}</p>` : ''}
-    ${S && S.marathon ? `<p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px">${T('Marathon: Technologien kosten je Zeitalter das Zwei-, Drei-, Vier- und Fünffache, die Singularität %s – die Kosten hier sind schon umgerechnet. Griechenlands Günstige Forschung und die Wissenschaftliche Methode ziehen doppelt ab. Militärsieg erst mit %s eroberten Hauptstädten; eine eroberte Hauptstadt ist danach eine gewöhnliche Stadt, ihr altes Reich spielt ohne Hauptstadt weiter.', MARATHON_SINGULARITY, MARATHON_CAPITALS)}</p>` : ''}
-    ${felderVon(S).map((fn, f) => `<p class="rule-field">${fn}</p>` +
-      AGES.map((an, a) => {
-        const list = techsIn(f, a, S);
-        if (!list.length) return '';
-        return `<p class="rule-age">${an}</p>` + list.map(t =>
-          // der ganze Text (v96): hier steht, was die Bürokratie mitverdoppelt, auf den Kacheln nicht
-          `<div class="rule-tech"><span class="c">${techBase(S, t)}</span><b>${t.n}</b><i>${techEffectFull(t, S)}</i></div>`).join('');
-      }).join('')).join('')}
-    ${forschungssiegAn(S) ? `<p class="rule-field">${T('Sieg')}</p>
-    <div class="rule-tech"><span class="c">${techBase(S, SINGULARITY)}</span><b>${SINGULARITY.n}</b>
-      <i>${SINGULARITY.e}</i></div>` : ''}`);
+    ${$('screen-game').classList.contains('show') ? '' : technologienHtml()}`);
+}
+/* Alle Technologien – nur in den Regeln aus dem Menü (v122, Anweisung des Autors): Im Spiel zeigt sie der
+   Technologiebogen, mit Preis und Erklärung. */
+function technologienHtml() {
+  const zeile = (t, text) => `<div class="rule-tech"><span class="c">${techBase(null, t)}</span><b>${t.n}</b><i>${text}</i></div>`;
+  return `<p class="sub">${T('Alle Technologien')}</p>
+    <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px">${T('Kosten links, Wirkung rechts. Verfügbar wird eine Technologie erst, wenn sie ausgewürfelt ist.')}</p>` +
+    FIELDS.map((fn, f) => `<p class="rule-field">${fn}</p>` + AGES.map((an, a) => `<p class="rule-age">${an}</p>` +
+      // der ganze Text (v96): hier steht, was die Bürokratie mitverdoppelt, auf den Kacheln nicht
+      techsIn(f, a, null).map(t => zeile(t, techEffectFull(t, null))).join('')).join('')).join('') +
+    `<p class="rule-field">${T('Sieg')}</p>` + zeile(SINGULARITY, SINGULARITY.e);
 }
 /* Wie man gewinnt – in Kapitel 1 bis 3 des Ersten Spiels nur auf dem einen Weg, den es dort gibt (v120) */
 function siegText() {
@@ -329,7 +337,7 @@ function spielartenHtml() {
   return zeile(T('Vier Reiche'), sieg('vier')) +
     zeile(T('Drei Reiche'), T('Immer die Plättchenkarte.') + ' ' + sieg('drei')) +
     zeile(T('1 gegen 1'), T('Immer die Plättchenkarte aus acht Dreiecken.') + ' ' + sieg('duell')) +
-    zeile(T('Marathon'), T('Vier Reiche auf einer Zufallskarte, viermal so groß wie die Originalkarte. Technologien kosten je Zeitalter das %s-Fache, die Singularität %s; Griechenlands Rabatt und die Wissenschaftliche Methode zählen %s-fach. Der Militärsieg verlangt %s eroberte Hauptstädte. Vor dem ersten Zug draften alle ihre Fähigkeiten: je zwei, in Schlangenreihenfolge.',
+    zeile(T('Marathon'), T('Vier Reiche auf einer Zufallskarte, viermal so groß wie die Originalkarte. Technologien kosten je Zeitalter das %s-Fache, die Singularität %s; Griechenlands Rabatt und die Wissenschaftliche Methode zählen %s-fach. Der Militärsieg verlangt %s eroberte Hauptstädte; eine eroberte ist danach eine gewöhnliche Stadt, ihr altes Reich spielt ohne Hauptstadt weiter. Vor dem ersten Zug draften alle ihre Fähigkeiten: je zwei, in Schlangenreihenfolge.',
       MARATHON_TECH_FACTOR.join('/'), MARATHON_SINGULARITY, MARATHON_DISCOUNT_FACTOR, MARATHON_CAPITALS)) +
     zeile(T('Plättchenkarte'), T('Plättchenkarte: die offenen Dreiecke liegen gleich, das eigene legt jede*r selbst – Lage wählen, Hauptstadt setzen, verdeckt.').replace(/^[^:]*:\s*/, '') + ' ' +
       T('Jeder Platz wählt frei, auch zweimal dieselbe Zivilisation; Doppelte bekommen Ziffern und eine eigene Farbe. Gezogen wird in der Reihenfolge der Plätze.')) +

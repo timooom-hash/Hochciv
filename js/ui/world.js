@@ -13,8 +13,9 @@ function curEvent() {
    Spielerreihenfolge“ – bis v98 standen sie in der Reihenfolge des Spielstands, also etwa
    Russland zuerst, auch wenn England anfing). Je Reich Farbe, Name und Fähigkeit(en); `self`
    hebt eines hervor, `extra` hängt etwas an den Namen, `y` setzt das Einkommen des nächsten
-   Zugs darunter – als ∑ wie im Technologiebogen (v109, Anweisung des Autors). Teilen sich die
-   Weltansicht im Spiel und die der Legephase (dort ohne Einkommen). */
+   Zugs darunter – als ∑ wie im Technologiebogen (v109, Anweisung des Autors). Wer keine Fähigkeit hat (Bots,
+   Erstes Spiel), hat dort nichts stehen (v122). Teilen sich die Weltansicht im Spiel und die der Legephase
+   (dort ohne Einkommen). */
 function civRowsHTML(list, V) {
   return '<div class="civ-list">' + list.map(({ x, self, extra, y }, n) => {
     const c = civOf(x), as = abilInfos(x);
@@ -23,8 +24,7 @@ function civRowsHTML(list, V) {
     return `<div class="civ-row${self ? ' self' : ''}">
         <span class="civ-chip" style="border-color:${c.color};color:${c.color}">${SYM[c.sym]}</span>
         <span class="civ-nw"><span class="civ-n">${n + 1}. ${esc(c.n)}${extra || ''}</span>${summe}</span>
-        <span class="civ-a">${as.length ? as.map(a => `<b>${esc(a.n)}</b><small>${esc(abilEffect(a, V))}</small>`).join('')
-        : V && !faehigkeitenAn(V) ? '' : `<i>${T('Bots haben keine Fähigkeit')}</i>`}</span></div>`;
+        <span class="civ-a">${as.map(a => `<b>${esc(a.n)}</b><small>${esc(abilEffect(a, V))}</small>`).join('')}</span></div>`;
   }).join('') + '</div>';
 }
 function worldModal() {
@@ -33,7 +33,7 @@ function worldModal() {
   // Stelle, an der man in Ruhe nachliest, was man (und die anderen) bekommen hat.
   const reiche = S.players.map((x, i) => ({ x, i })).filter(({ x }) => x.kind !== 'barbar')
     .sort((a, b) => turnPosition(S, a.i) - turnPosition(S, b.i));
-  let h = `<p class="sub">${T('Die Reiche in Zugfolge')}</p>` + civRowsHTML(reiche.map(({ x, i }) => {
+  let h = civRowsHTML(reiche.map(({ x, i }) => {
     // Marathon (v84): wie weit zum Militärsieg, und wer seine Hauptstadt schon verloren hat
     const haupt = S.marathon && !x.dead ? [
       capitalsTaken(x) ? T('%s von %s Hauptstädten erobert', capitalsTaken(x), capitalsToWin(S)) : '',
@@ -49,7 +49,7 @@ function worldModal() {
     h += ev
       ? `<div class="evbox"><b>${T('Ereignis: %s', ev.n)}</b><p>${ev.e}</p>
          ${hasWonder(S, pi, 'palast') ? `<p>${T('Der Apostolische Palast schützt dich davor.')}</p>` : ''}</div>`
-      : `<div class="evbox"><b>${T('Kein Ereignis in dieser Runde')}</b><p>${T('Der Spaltenwürfel ging ins Leere.')}</p></div>`;
+      : `<div class="evbox"><b>${T('Kein Ereignis in dieser Runde')}</b></div>`;
     if (hasWonder(S, pi, 'orakel')) {
       const nx = peekNextEvent(S);
       const nn = nx && nx.k ? EVENT_BY_KEY[nx.k].n : T('keines');
@@ -60,17 +60,14 @@ function worldModal() {
     if (S.nukeBan) h += `<p class="sub">${T('Atomwaffenproteste: Atomwaffen sind gesperrt.')}</p>`;
   }
   if (S.wo) {
-    const c = wonderCounts(S, pi);
-    h += `<p class="sub" style="margin-top:12px">` +
-      T('Deine Weltwunder — Stufe 1: %s · Stufe 2: %s · Stufe 3: %s · nächstes Wunder %s Münzen',
-        c[1], c[2], c[3], wonderCost(S, pi)) + '</p>';
-    h += '<div class="wlist">' + (wondersOf(S, pi).map(w =>
-      `<span class="wtag">${WONDER_BY_KEY[w.k].n}${w.cityId == null ? ' (' + T('freistehend') + ')' : ''}</span>`).join('')
-      || `<span class="sub">${T('noch keins')}</span>`) + '</div>';
+    // die eigenen mit Namen, darunter was es gibt – die Stufe steht in der Ecke jeder Karte (v122)
+    h += `<p class="sub" style="margin-top:12px">${T('Nächstes Wunder: %s', wonderCost(S, pi) + yIcon(2))}</p>`;
+    const eigene = wondersOf(S, pi);
+    if (eigene.length) h += '<div class="wlist">' + eigene.map(w =>
+      `<span class="wtag">${WONDER_BY_KEY[w.k].n}${w.cityId == null ? ' (' + T('freistehend') + ')' : ''}</span>`).join('') + '</div>';
     for (const lvl of [1, 2, 3]) {
       const pool = poolOf(S, lvl);
       if (!pool.length) continue;
-      h += `<p class="sub" style="margin-top:10px">${T('Verfügbar, Stufe %s', lvl)}</p>`;
       h += '<div class="karten">' + pool.map(k => WONDER_BY_KEY[k]).map(w =>
         `<div class="tech ${wonderLevelOk(S, pi, lvl) ? 'avail' : 'locked'}">${karteInnen(w.n, w.lvl, w.e)}</div>`).join('') + '</div>';
     }
@@ -82,23 +79,19 @@ function worldModal() {
         wondersOf(S, i).map(w => WONDER_BY_KEY[w.k].n).join(', ') + '</p>').join('');
     }
   }
-  // im Ersten Spiel bis Stufe 3 (v117) gibt es beides nie – dort steht dazu nichts
-  if (!S.ev && !S.wo && !lehrRegel(S)) h += `<p class="sub">${T('Dieses Spiel läuft ohne Ereignisse und ohne Weltwunder.')}</p>`;
   modal(T('Welt'), h);
 }
 /* Weltwunder in einer Stadt bauen */
 function wonderSheet(city) {
   const pi = S.cur;
   const cost = wonderCost(S, pi);
-  let h = `<h3>${T('Weltwunder bauen')}</h3><p class="sub">` +
-    T('Kosten %s Münzen · diese Stadt hat %s/2 Wunder · verfügbar: %s Münzen',
-      cost, wondersInCity(S, city).length, available(S, pi, 'coins')) + '</p>';
+  const h = `<h3>${T('Weltwunder bauen')}</h3>`;
   const list = availableWonders(S);
   const rows = list.map(w => {
     const err = canBuildWonder(S, pi, city, w.k);
     return `<button class="opt" data-w="${w.k}" ${err ? 'disabled' : ''}>
       <span>${w.n}<small>${T('Stufe %s', w.lvl)} · ${w.e}${err ? ' · ' + err : ''}</small></span>
-      <span class="cost">${costText({ coins: cost }, `${cost}🪙`)}</span></button>`;
+      <span class="cost">${costText({ coins: cost }, cost + yIcon(2))}</span></button>`;
   }).join('');
   sheet(h + (rows || `<p class="sub">${T('Keine Wunder verfügbar.')}</p>`));
   $('sheet-body').querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
@@ -136,7 +129,7 @@ function foodSheet() {
   const src = feedSources(S, pi);
 
   const zeile = (n, v, cls) => `<div class="fl ${cls || ''}"><span>${n}</span>
-    <b>${v > 0 ? '+' : ''}${v} 🌾</b></div>`;
+    <b>${v > 0 ? '+' : ''}${v}${yIcon(1)}</b></div>`;
   let h = `<h3>${T('Nahrung diese Runde')}</h3>
     <div class="foodcalc">
       ${zeile(T('Das Land produziert'), land)}
@@ -146,17 +139,13 @@ function foodSheet() {
         p.popCoveredBy && p.popCoveredBy.coins ? T('Münzen') : ''].filter(Boolean).join(' ' + T('und') + ' ')),
         gedeckt, 'plus') : ''}
       ${zeile(T('Bleibt nutzbar'), p.res.food, 'sum')}
-      ${p.foodDeficit ? `<p class="hint warn-t">${zwang ? T('Es fehlen %s 🌾 – erst decken.', p.foodDeficit)
-        : T('Ungedeckt: %s 🌾 – die Nahrung bleibt bei 0, die Bevölkerung nimmt keinen Schaden.', p.foodDeficit)}</p>` : ''}
+      ${p.foodDeficit ? `<p class="hint warn-t">${zwang ? T('Es fehlen %s – erst decken.', p.foodDeficit + yIcon(1))
+        : T('Ungedeckt: %s – die Nahrung bleibt bei 0, die Bevölkerung nimmt keinen Schaden.', p.foodDeficit + yIcon(1))}</p>` : ''}
     </div>`;
 
-  if (!src.length) {
-    // beide gibt es im Ersten Spiel bis Stufe 3 (v117) nicht – dort ohne den Hinweis
-    if (!lehrRegel(S)) h += T('<p class="hint">Mit <b>Gentechnik</b> oder <b>Massenmedien</b> ließe sich ein Teil davon aus Wissenschaft oder Münzen bestreiten.</p>');
-    sheet(h); return;
-  }
+  /* Darunter nur die Knöpfe (v122, Anweisung des Autors): Vorräte stehen in der Kopfzeile, was eine Einheit
+     deckt am ersten Knopf, was eingesetzt ist am letzten */
   const allein = src.some(x => p.res[x.kind] * x.rate >= p.foodDeficit);      // deckt eine Quelle das Defizit für sich?
-  h += T('<p class="sub" style="margin-top:10px">Aus anderen Quellen bestreiten – höchstens %s, also nur die tatsächlichen Kosten.</p>', isst);
   src.forEach(x => {
     const have = p.res[x.kind];
     /* Eine Einheit deckt x.rate (Massenmedien: eine Münze fünf). Angeboten werden eine
@@ -169,23 +158,17 @@ function foodSheet() {
     const steps = [...new Set([1, fehlt, noetig])].filter(n => n > 0 && n <= noetig).sort((a, c) => a - c);
     const deckung = n => Math.min(n * x.rate, offen);
     const gesetzt = (p.popSpent && p.popSpent[x.kind]) || 0;
-    h += `<p class="sub" style="margin-top:8px">${T('%s: %s übrig', x.n, have)}${
-      x.rate > 1 ? ' · ' + T('1 %s deckt %s', x.n1 || x.n, x.rate) : ''}${
-      gesetzt ? ' · ' + T('%s eingesetzt', gesetzt) : ''}</p>`;
-    if (!steps.length && !gesetzt) { h += `<p class="hint">${T('Nichts einzusetzen.')}</p>`; return; }
     steps.forEach(n => {
       const genug = zwang && n === fehlt && deckung(n) >= p.foodDeficit;
-      const sub = deckung(n) === offen ? T('deckt alles, was die Bevölkerung isst') : genug ? T('deckt, was fehlt') : '';
-      h += `<button class="opt${genug || (n === fehlt && !allein) ? ' vorn' : ''}" data-k="${x.kind}" data-n="${n}"><span>${T('%s %s einsetzen', n, x.n)}${
-        sub ? `<small>${sub}</small>` : ''}</span>
-        <span class="cost">+${deckung(n)}🌾</span></button>`;
+      h += `<button class="opt${genug || (n === fehlt && !allein) ? ' vorn' : ''}" data-k="${x.kind}" data-n="${n}"><span>${T('%s %s einsetzen', n, x.n)}</span>
+        <span class="cost">+${deckung(n)}${yIcon(1)}</span></button>`;
     });
     if (gesetzt)
       h += `<button class="opt ghost" data-back="${x.kind}" data-n="${gesetzt}">
         <span>${T('%s %s zurücknehmen', gesetzt, x.n)}</span>
-        <span class="cost">−${(p.popCoveredBy && p.popCoveredBy[x.kind]) || 0}🌾</span></button>`;
+        <span class="cost">−${(p.popCoveredBy && p.popCoveredBy[x.kind]) || 0}${yIcon(1)}</span></button>`;
   });
-  sheet(h, { zwang });
+  sheet(h, { zwang, neu: foodSheet });
   $('sheet-body').querySelectorAll('[data-k]').forEach(b2 => b2.onclick = () => {
     const e = coverPop(S, S.cur, b2.dataset.k, +b2.dataset.n);
     if (e) return toast(e);
@@ -208,9 +191,9 @@ function freePickModal() {
   const list = pick ? freePickOptions(S, pi) : backPickOptions(S, pi);
   const title = pick ? pick.why : T('Rückschau');
   if (!list.length) { closeModal(); return; }
-  const h = `<p class="sub">${pick ? T('Noch %s kostenlose Technologie(n).', pick.n) :
+  const h = `<p class="sub">${pick ? T('%s gratis', pick.n) :
     T('Eine beliebige Technologie desselben Feldes aus einem früheren Zeitalter, kostenlos.')}</p>` +
-    '<div class="karten">' + list.map(t => techKarte(t.k, 'avail afford', T('gratis'), t.n, techEffect(t, S), '', `data-free="${t.k}"`)).join('') + '</div>';
+    '<div class="karten">' + list.map(t => techKarte(t.k, 'avail afford', '', t.n, techEffect(t, S), '', `data-free="${t.k}"`)).join('') + '</div>';
   modal(title, h);
   $('ov-body').querySelectorAll('[data-free]').forEach(b => b.onclick = () => {
     const e = mitForschung(S.cur, () => pick ? useFreePick(S, S.cur, b.dataset.free) : useBackPick(S, S.cur, b.dataset.free));
@@ -246,5 +229,5 @@ function humanTurnStart() {
     else if (p.foodDeficit > 0) toast(T('Nahrungsdefizit %s – Nahrung bleibt bei 0.', p.foodDeficit));
     else if (freePick(p)) freePickModal();
   });
-  lehrPruefen('zugbeginn');             // Alternatives Tutorial (v117): was zu Beginn des Zugs ansteht
+  lehrPruefen();                        // Erstes Spiel (v117): was zu Beginn des Zugs ansteht
 }

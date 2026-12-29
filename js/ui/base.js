@@ -31,7 +31,8 @@ const bogenStand = () => { if (ui && $('overlay').classList.contains('tisch')) u
 function modal(title, html) {
   bogenStand(); vsWeg();
   $('ov-title').textContent = title; $('ov-body').innerHTML = html;
-  $('overlay').classList.remove('wide', 'tisch');
+  $('overlay').classList.toggle('ohne-titel', !title);              // v122: Fenster, die man eben geöffnet hat, sagen es nicht noch einmal
+  $('overlay').classList.remove('wide', 'tisch', 'unter');
   $('overlay').classList.add('show');
   $('ov-body').scrollTop = 0;
   lockBar();
@@ -39,7 +40,7 @@ function modal(title, html) {
 }
 function closeModal() {
   bogenStand(); vsWeg();
-  $('overlay').classList.remove('show', 'wide', 'tisch'); lockBar();
+  $('overlay').classList.remove('show', 'wide', 'tisch', 'unter'); lockBar();
   if (typeof lehrPruefen === 'function') lehrPruefen();             // Erstes Spiel (v117)
 }
 /* Ein frisch gezeigtes Blatt nimmt kurz keine Tipps an (v89). Gemeldet: „beim Öffnen von
@@ -75,13 +76,15 @@ function sheetCalmGuard(e) {
 }
 /* `opts.power`: dieses Blatt ist das Machtblatt – nur solange es offen ist, zeigt die
    Karte die Machtringe (v75). Jedes andere Blatt beendet die Machtansicht.
-   `opts.zwang`: das Blatt lässt sich nicht schließen (v120, Nahrung: foodSheet). */
+   `opts.zwang`: das Blatt lässt sich nicht schließen (v120, Nahrung: foodSheet).
+   `opts.neu`: zeigt dasselbe Blatt mit dem Stand von dann (v123, nach „Rückgängig" im Tutorial). */
 function sheet(html, opts) {
   const machtAus = ui && ui.powerView && !(opts && opts.power);
   if (machtAus) ui.powerView = false;
   const warOffen = $('sheet').classList.contains('open');
   vsWeg();
   $('sheet-body').innerHTML = html;
+  ui.blatt = (opts && opts.neu) || null;
   $('sheet').classList.add('open');
   $('sheet').classList.toggle('zwang', !!(opts && opts.zwang));
   // Neu gezeigt: kurz keine Tipps – außer auf den Knopf, dessen Tipp gerade neu zeichnet
@@ -94,6 +97,7 @@ function sheet(html, opts) {
 function closeSheet() {
   if (ui.botLock) return;
   vsWeg();
+  ui.blatt = null;
   $('sheet').classList.remove('open'); lockBar();
   if (ui.powerView) { ui.powerView = false; if (S) redraw(); }
   if (typeof lehrPruefen === 'function') lehrPruefen();             // Erstes Spiel (v117)
@@ -107,6 +111,7 @@ function lockBar() {
   // solange der Zug einer KI oder eines Bots nachgespielt wird, seit v120, solange erst ein
   // Nahrungsdefizit zu decken ist (futterZwang, js/ui/world.js)
   document.body.classList.toggle('blocked', !!(ui && (ui.botLock || ui.combat || ui.anim || futterZwang())));
+  if (typeof lehrZurueckKnopf === 'function') lehrZurueckKnopf();   // „Rückgängig" im Tutorial (v123)
 }
 /* Echte Höhe von Kopf- und Aktionsleiste ins CSS spiegeln, damit das Blatt exakt
    darüber endet – die Leiste wächst mit Schriftgröße und Geräteeinfassung.

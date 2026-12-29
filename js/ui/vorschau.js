@@ -78,8 +78,9 @@ function vsWeg() {
   $('tinfo').hidden = true;
 }
 /* Neben die Karte: rechts, sonst links, sonst (auf schmalen Schirmen) darüber oder darunter, immer ganz im
-   Bild. Gemessen wird gegen die Fläche der Vorschau selbst: so stimmt es auch im gedrehten Hochformat
-   (html.turn – dort ist „oben" rechts) und mit dem Maßstab großer Bildschirme (--ui). */
+   Bild – und unter der Kopfzeile, solange der Bogen sie frei lässt (v124) und die Höhe reicht. Gemessen wird
+   gegen die Fläche der Vorschau selbst: so stimmt es auch im gedrehten Hochformat (html.turn – dort ist
+   „oben" rechts) und mit dem Maßstab großer Bildschirme (--ui). */
 function vsOrt(box, ziel) {
   const karte = box.querySelector('.fpop-karte'), V = box.getBoundingClientRect(), r = ziel.getBoundingClientRect();
   const quer = turning(), W = box.offsetWidth, H = box.offsetHeight, f = W ? (quer ? V.height : V.width) / W : 1;
@@ -94,7 +95,8 @@ function vsOrt(box, ziel) {
     oben = y - luft - kh >= rand ? y - luft - kh : y + h + luft;
   }
   karte.style.left = Math.round(zwischen(links, W - kb)) + 'px';
-  karte.style.top = Math.round(zwischen(oben, H - kh)) + 'px';
+  const kopf = bogenOffen() ? Math.min($('overlay').offsetTop, H - 2 * rand - kh) : 0;
+  karte.style.top = Math.round(Math.max(zwischen(oben, H - kh), kopf + rand)) + 'px';
 }
 function vsInit() {
   const auf = (name, fn, opt) => document.addEventListener(name, fn, opt);

@@ -95,14 +95,18 @@ function siegeMarks(g, S2, ct, x, y) {
   siegeAttackers(S2, ct).slice(0, SIEGE_SPOTS.length).forEach((col, i) => {
     const cx = x + SIEGE_SPOTS[i][0], cy = y + SIEGE_SPOTS[i][1];
     const m = svgEl('g', { 'pointer-events': 'none', 'data-siege': ct.id, transform: `translate(${cx},${cy})` });
-    m.appendChild(svgEl('circle', { r: 8.5, fill: col, stroke: '#f7f1e0', 'stroke-width': 1.8 }));
-    // zwei Klingen über Kreuz, je mit Parierstange
-    m.appendChild(svgEl('path', {
-      d: 'M-4.1,4.1 L4.4,-4.4 M4.1,4.1 L-4.4,-4.4 M-5.3,1.6 L-1.6,5.3 M5.3,1.6 L1.6,5.3',
-      stroke: '#fff', 'stroke-width': 1.7, 'stroke-linecap': 'round', fill: 'none',
-    }));
+    siegeMarke(m, col);
     g.appendChild(m);
   });
+}
+// Die Plakette selbst, um 0/0 – auch in den Fenstern von Kapitel 3 (js/ui/lehrfenster.js)
+function siegeMarke(m, col) {
+  m.appendChild(svgEl('circle', { r: 8.5, fill: col, stroke: '#f7f1e0', 'stroke-width': 1.8 }));
+  // zwei Klingen über Kreuz, je mit Parierstange
+  m.appendChild(svgEl('path', {
+    d: 'M-4.1,4.1 L4.4,-4.4 M4.1,4.1 L-4.4,-4.4 M-5.3,1.6 L-1.6,5.3 M5.3,1.6 L1.6,5.3',
+    stroke: '#fff', 'stroke-width': 1.7, 'stroke-linecap': 'round', fill: 'none',
+  }));
 }
 /* Freistehende Wunder (Stonehenge-Ruinen ohne Stadt) */
 function orphanMarks(g, S2) {
@@ -133,7 +137,8 @@ const YIELD_CHIP = ['#3b6ea5', '#4b8a2c', '#b07a12'];
 /* Die Zeichen der Erträge (v120, Anweisung des Autors – bis v119 drei Kreise, nur an der Farbe zu
    unterscheiden): Glühbirne, Weizenbündel, Münze. Gezeichnet um die Mitte der Zahl (0/0), Birne und
    Münze gut 14 breit, das Bündel 16; unter der Form ein heller Saum, damit sie auf jedem Gelände steht.
-   Dieselben Zeichen nehmen die Animationen der Technologien (forschFeld, fxChip – js/ui/forschung.js).
+   Dieselben Zeichen nehmen die Animationen der Technologien (forschFeld, fxChip – js/ui/forschung.js) und seit
+   v123 jede Zahl der Oberfläche, hinter der Wissenschaft, Nahrung oder Münzen stehen (yIcon, unten).
    Birne: Glas mit Hals und Gewinde. Bündel: Garbe mit fünf Ähren, dunklere Halme, unter der Zahl der Bund. */
 const YIELD_FORM = [
   { d: 'M-3.1,7.4C-3.1,5.3 -7.1,3.9 -7.1,-.1A7.1,7.1 0 1 1 7.1,-.1C7.1,3.9 3.1,5.3 3.1,7.4ZM-2.7,8.4H2.7V10.2L1.4,11.6H-1.4L-2.7,10.2Z' },
@@ -145,8 +150,15 @@ const YIELD_FORM = [
   { d: 'M-7,0A7,7 0 1 1 7,0A7,7 0 1 1 -7,0Z' },
 ];
 const YIELD_SAUM = '#fbf7ec';
-/* Ein Ertragszeichen bei (x, y) in Größe k, mit `txt` darin; `attrs` für die Gruppe. Gibt sie zurück –
-   ihr letztes Kind ist die Zahl. */
+/* Ohne Zahl darin (v123): ein Glanzlicht auf der Birne, an der Münze dazu ein Rand – sonst wäre sie nur ein
+   brauner Punkt; das Bündel hat seine Halme. */
+const YIELD_GLANZ = [
+  [{ d: 'M-4.1,-1.2A4.2,4.2 0 0 1 -.6,-4.3', 'stroke-width': 1.5 }, { d: 'M-2.2,6.1H2.2', 'stroke-width': 0.9 }],
+  [],
+  [{ d: 'M-6,0A6,6 0 1 1 6,0A6,6 0 1 1 -6,0Z', 'stroke-width': 0.7, opacity: 0.7 }, { d: 'M-4.3,-.9A4.4,4.4 0 0 1 -.9,-4.3', 'stroke-width': 1.5 }],
+];
+/* Ein Ertragszeichen bei (x, y) in Größe k, mit `txt` darin oder – leer – für sich; `attrs` für die Gruppe. Gibt
+   sie zurück – mit Zahl ist die ihr letztes Kind. */
 function yieldMark(g, x, y, i, txt, k = 1, attrs) {
   const m = svgEl('g', Object.assign({ transform: `translate(${x},${y})` + (k === 1 ? '' : ` scale(${k})`), 'pointer-events': 'none' }, attrs));
   const f = YIELD_FORM[i], lang = String(txt).length > 1;
@@ -157,6 +169,11 @@ function yieldMark(g, x, y, i, txt, k = 1, attrs) {
     m.appendChild(svgEl('path', { d: f.bund, stroke: YIELD_SAUM, 'stroke-width': 1.5, 'stroke-linecap': 'round' }));
     m.appendChild(svgEl('path', { d: f.schnitt, stroke: YIELD_SAUM, 'stroke-width': 0.8, 'stroke-linecap': 'round' }));
   }
+  if (txt === '') {
+    YIELD_GLANZ[i].forEach(z => m.appendChild(svgEl('path', Object.assign({ stroke: YIELD_SAUM, 'stroke-linecap': 'round', fill: 'none' }, z))));
+    g.appendChild(m);
+    return m;
+  }
   const t = svgEl('text', Object.assign({ y: lang ? 3.1 : 3.4, 'text-anchor': 'middle', 'font-size': lang ? 8.4 : 9.8, 'font-weight': 700, fill: '#fff' },
     f.halme ? { stroke: '#35691c', 'stroke-width': 1.8, 'stroke-linejoin': 'round', 'paint-order': 'stroke' } : null));   // auf den Halmen mit dunklem Rand
   t.textContent = txt;
@@ -164,23 +181,50 @@ function yieldMark(g, x, y, i, txt, k = 1, attrs) {
   g.appendChild(m);
   return m;
 }
+/* Die drei Zeichen hinter einer Zahl (v123, Anweisung des Autors: „remove the icons everywhere and replace them with
+   the research/food/coins from the ‚found city‘ overview“ – bis v122 standen dort Emojis). In HTML yIcon(i): jedes
+   steht einmal als <symbol> im Dokument, überall sonst zeigt ein <use> darauf. Auf den Bühnen der Animationen
+   zeichnet fxWert (js/ui/forschung.js) es neben die Zahl. Reihenfolge wie überall: Wissenschaft, Nahrung, Münzen. */
+const YIELD_KASTEN = ['-9.2 -9.6 18.4 22.6', '-11.4 -12.8 22.8 24.8', '-8.5 -8.5 17 17'];
+const YIELD_NAME = ['Wissenschaft', 'Nahrung', 'Münzen'];
+const YIELD_ART = { sci: 0, food: 1, coins: 2 };
+const yIcon = i => `<svg class="y" data-y="${i}" role="img" aria-label="${T(YIELD_NAME[i])}"><use href="#zeichen-${i}"></use></svg>`;
+(() => {
+  const alle = svgEl('svg', { width: 0, height: 0, style: 'position:absolute', 'aria-hidden': 'true' });
+  YIELD_FORM.forEach((_, i) => yieldMark(alle.appendChild(svgEl('symbol', { id: 'zeichen-' + i, viewBox: YIELD_KASTEN[i] })), 0, 0, i, ''));
+  document.body.prepend(alle);
+})();
+// Die Zeichen eines Felds: welche, mit welcher Zahl und wo – auch in den Fenstern der Kapitel (js/ui/lehrkapitel.js)
+function yieldPlaces(S2, pi, r, c) {
+  const y = tileYieldAt(S2, pi, r, c), list = [0, 1, 2].filter(i => y[i] > 0), [x, yy] = hexCenter(r, c, HEX);
+  // drei Zeichen rücken etwas zusammen, damit sie im Feld bleiben
+  const drei = list.length > 2, schritt = drei ? 15.4 : 16.6;
+  return list.map((i, j) => ({ i, n: y[i], x: x + (j - (list.length - 1) / 2) * schritt, y: yy + 10.5, k: drei ? 0.92 : 1 }));
+}
 function yieldChips(g, S2, pi) {
   const rows = S2.map.rows;
   for (let r = 0; r < rows.length; r++) for (let c = 0; c < rows[r].length; c++) {
     const t = rows[r][c];
     if (!TERRAIN[t] || isOff(t) || cityAt(S2, r, c)) continue;
-    const y = tileYieldAt(S2, pi, r, c);
-    const list = [0, 1, 2].filter(i => y[i] > 0);
-    if (!list.length) continue;
-    const [x, yy] = hexCenter(r, c, HEX);
-    // drei Zeichen rücken etwas zusammen, damit sie im Feld bleiben
-    const drei = list.length > 2, schritt = drei ? 15.4 : 16.6;
-    list.forEach((i, k) => yieldMark(g, x + (k - (list.length - 1) / 2) * schritt, yy + 10.5, i, y[i], drei ? 0.92 : 1,
-      { 'data-yield': i, 'data-rc': r + '/' + c }));
+    yieldPlaces(S2, pi, r, c).forEach(z => yieldMark(g, z.x, z.y, z.i, z.n, z.k, { 'data-yield': z.i, 'data-rc': r + '/' + c }));
   }
 }
 // Umriss einer Stadt: links ein Turm mit Giebel, rechts die flache Halle – darin steht der Preis (v120)
 const CITY_OUTLINE = 'M-13,10.5V-4.8L-6.6,-11.6L-.2,-4.8V-2.2H13V10.5Z';
+// Der Umriss mit dem Preis auf einem Feld mit der Mitte (x, y); `knapp`: reicht diesen Zug nicht, also rot
+function foundPrice(g, x, y, cost, knapp, attrs) {
+  const col = knapp ? '#b3321f' : '#2a2721';
+  // im Umriss einer kleinen Stadt (v120, Anweisung des Autors: wie die Stadt bei Catan; bis v119 ein Kreis)
+  g.appendChild(svgEl('path', Object.assign({
+    d: CITY_OUTLINE, transform: `translate(${x},${y - 13})`, fill: '#fbf7ec', stroke: col, 'stroke-width': 1.9,
+    'stroke-linejoin': 'round', 'pointer-events': 'none',
+  }, attrs)));
+  const tx = svgEl('text', {
+    x, y: y - (cost > 99 ? 5.3 : 4.6), 'text-anchor': 'middle', 'font-size': cost > 99 ? 9.5 : 12,
+    'font-weight': 700, fill: col, 'pointer-events': 'none',
+  });
+  tx.textContent = cost; g.appendChild(tx);
+}
 /* Gründungsmodus: abblenden, was nicht geht; Kosten auf allem, was geht. Alle Felder
    auf einmal – mit der vorgerechneten Wegtabelle (withFoundTable), sonst kostete jedes
    Zeichnen auf der großen Karte gut 50 ms. */
@@ -203,17 +247,7 @@ function foundMarksAll(g, S2, pi) {
        Vergleich der Plätze, und mit wenig Nahrung im Vorrat stünde sonst auf fast jedem
        Platz dieselbe Nahrungszahl. Was wirklich abgeht, sagt das Gründungsblatt. */
     const cost = foundCost(S2, pi, r, c), knapp = food < cost;
-    const col = knapp ? '#b3321f' : '#2a2721';
-    // im Umriss einer kleinen Stadt (v120, Anweisung des Autors: wie die Stadt bei Catan; bis v119 ein Kreis)
-    g.appendChild(svgEl('path', {
-      d: CITY_OUTLINE, transform: `translate(${x},${y - 13})`, fill: '#fbf7ec', stroke: col, 'stroke-width': 1.9,
-      'stroke-linejoin': 'round', 'pointer-events': 'none', 'data-found': knapp ? 'knapp' : 'ja', 'data-rc': r + '/' + c,
-    }));
-    const tx = svgEl('text', {
-      x, y: y - (cost > 99 ? 5.3 : 4.6), 'text-anchor': 'middle', 'font-size': cost > 99 ? 9.5 : 12,
-      'font-weight': 700, fill: col, 'pointer-events': 'none',
-    });
-    tx.textContent = cost; g.appendChild(tx);
+    foundPrice(g, x, y, cost, knapp, { 'data-found': knapp ? 'knapp' : 'ja', 'data-rc': r + '/' + c });
   }
 }
 /* Ein Ring aus Kreisanteilen: parts = [{ v, col }], der erste ist der Besitzer, von zwölf
@@ -302,7 +336,7 @@ function powerRings(g, S2, view, was) {
    • Ein Ende des Laufs, an das Meer grenzt, mündet dort: in das Meerfeld, das dem übrigen Lauf am
      weitesten gegenüberliegt. Ein Ende ohne Meer ist eine Quelle – der Lauf endet im Feld,
      ohne die Kante zu berühren. Ein einzelnes Flussfeld ohne Nachbarn ist ein kurzer Bach.
-   Nur Zeichnung: an den Regeln (Fluss ist Land mit 🌾 und 🪙) ändert sich nichts. */
+   Nur Zeichnung: an den Regeln (Fluss ist Land mit Nahrung und Münzen) ändert sich nichts. */
 function riverLines(g, rows) {
   const R = rows.length, v = hexPoints(HEX);
   const at = (r, c) => (r >= 0 && r < R && c >= 0 && c < rows[r].length) ? rows[r][c] : null;
@@ -346,14 +380,51 @@ function riverLines(g, rows) {
     g.appendChild(svgEl('path', { d, fill: 'none', stroke: '#a6d0ec', 'stroke-width': 1.3, 'stroke-linecap': 'round', opacity: 0.75, 'pointer-events': 'none' }));
   }
 }
+/* Reichsgrenze (v122, Anweisung des Autors: berühren sich zwei Reiche, sollen beide Grenzen nebeneinander zu
+   sehen sein; dazu etwas breiter und nach innen auslaufend). Bis v121 lag jede mitten auf der Feldkante, und wo
+   sich zwei Reiche berühren, malte das zweite über das erste. Seitdem liegt sie ganz auf der eigenen Seite: ein
+   Band von der Kante nach innen, GRENZE_FEST breit in der vollen Farbe, von dort bis GRENZE_TIEF verblassend.
+   Je Kante ein Trapez. Seine Enden knicken mit der Grenze: geht sie am selben Feld weiter, läuft die Ecke zur
+   Feldmitte, sonst entlang der Kante zum eigenen Nachbarfeld, dessen Band dort anschließt. Alle Trapeze einer
+   Lage sind ein Pfad, damit keine Fugen entstehen; das Verblassen sind GRENZE_LAGEN hauchdünne Lagen übereinander,
+   jede etwas weniger tief. */
+const GRENZE_FEST = 4.5, GRENZE_TIEF = 13, GRENZE_LAGEN = 10, GRENZE_HAUCH = 0.075;
+function reichsGrenze(g, S2, pi) {
+  const own = controlledTiles(S2, pi), v = hexPoints(HEX), mitte = [0, 0], kanten = [];
+  citiesOf(S2, pi).forEach(ct => own.add(key(ct.r, ct.c)));
+  const z = n => Math.round(n * 10) / 10;
+  for (const k of own) {
+    const [r, c] = unkey(k), [x, y] = hexCenter(r, c, HEX);
+    const fremd = [0, 1, 2, 3, 4, 5].map(d => !own.has(key(...neighbor(r, c, d))));
+    for (let d = 0; d < 6; d++) {
+      if (!fremd[d]) continue;
+      const a = v[(d + 1) % 6], b = v[(d + 2) % 6];
+      const zuA = fremd[(d + 5) % 6] ? mitte : v[d], zuB = fremd[(d + 1) % 6] ? mitte : v[(d + 3) % 6];
+      kanten.push({ aussen: `M${z(x + a[0])},${z(y + a[1])}L${z(x + b[0])},${z(y + b[1])}L`,
+        ax: x + a[0], ay: y + a[1], adx: zuA[0] - a[0], ady: zuA[1] - a[1],
+        bx: x + b[0], by: y + b[1], bdx: zuB[0] - b[0], bdy: zuB[1] - b[1] });
+    }
+  }
+  if (!kanten.length) return;
+  for (let lage = GRENZE_LAGEN; lage >= 0; lage--) {
+    const tief = GRENZE_FEST + (GRENZE_TIEF - GRENZE_FEST) * lage / GRENZE_LAGEN;
+    const f = tief / (HEX * Math.sin(Math.PI / 3));      // so weit die Ecke entlang, bis `tief` quer zur Kante erreicht ist
+    g.appendChild(svgEl('path', {
+      d: kanten.map(e => e.aussen + z(e.bx + e.bdx * f) + ',' + z(e.by + e.bdy * f) + 'L' + z(e.ax + e.adx * f) + ',' + z(e.ay + e.ady * f) + 'Z').join(''),
+      fill: civOf(S2.players[pi]).color, 'fill-opacity': lage ? GRENZE_HAUCH : 1, 'pointer-events': 'none', 'data-reich': pi,
+    }));
+  }
+}
 /* Stadtscheibe (v109, Anweisung des Autors): das Beige mit einem Hauch der Reichsfarbe – knapp
    ein Fünftel. Die Bevölkerung steht darauf in der vollen Farbe und bleibt lesbar; bis v108 war
    jede Scheibe gleich beige. Reichsfarben sind #rrggbb (data/civs.json, ein Test prüft es). */
 const CITY_BEIGE = '#f7f1e0', CITY_TINT = 0.18;
-function cityFill(col) {
+function cityFill(col) { return farbHauch(CITY_BEIGE, col, CITY_TINT); }
+// `grund` mit einem Anteil `col` – beide #rrggbb
+function farbHauch(grund, col, anteil) {
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const a = rgb(CITY_BEIGE), b = rgb(col);
-  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * CITY_TINT).toString(16).padStart(2, '0')).join('');
+  const a = rgb(grund), b = rgb(col);
+  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * anteil).toString(16).padStart(2, '0')).join('');
 }
 function drawMap(svg, map, opts) {
   opts = opts || {};
@@ -425,25 +496,8 @@ function drawMap(svg, map, opts) {
         }));
       }
     }
-    // 3 Reichsgrenzen
-    S2.players.forEach((p, i) => {
-      if (p.dead) return;
-      const own = controlledTiles(S2, i);
-      citiesOf(S2, i).forEach(ct => own.add(key(ct.r, ct.c)));
-      const col = civOf(p).color;
-      for (const k of own) {
-        const [r, c] = unkey(k), [x, y] = hexCenter(r, c, HEX), v = hexPoints(HEX);
-        for (let d = 0; d < 6; d++) {
-          const [nr, nc] = neighbor(r, c, d);
-          if (own.has(key(nr, nc))) continue;
-          const a = v[(d + 1) % 6], b = v[(d + 2) % 6];
-          world.appendChild(svgEl('line', {
-            x1: x + a[0], y1: y + a[1], x2: x + b[0], y2: y + b[1],
-            stroke: col, 'stroke-width': 3.5, 'stroke-linecap': 'round', 'pointer-events': 'none'
-          }));
-        }
-      }
-    });
+    // 3 Reichsgrenzen – jede auf ihrer Seite (v122)
+    S2.players.forEach((p, i) => { if (!p.dead) reichsGrenze(world, S2, i); });
     // 3b Erträge je Feld und Gründungsmodus (v75) – unter den Einheiten, damit Städte und
     // Armeen lesbar bleiben; das Abblenden legt sich auch über die Chips
     if (opts.yields != null) yieldChips(world, S2, opts.yields);

@@ -60,6 +60,15 @@ function forschSzene(s) {
 }
 
 let forschLauf = null;
+/* Eine Karte in der Farbe des Reichs, das geforscht hat (v122, Anweisung des Autors: so folgt man leichter, wer
+   was tut): der Rand in der vollen Farbe, das Papier mit einem Hauch davon. Ohne Farbe wieder wie sonst. */
+const REICH_HAUCH = 0.14;
+function reichKarte(karte, farbe) {
+  karte.classList.toggle('reich', !!farbe);
+  if (!farbe) return;
+  karte.style.setProperty('--reich', farbe);
+  karte.style.setProperty('--hauch', farbHauch('#f5efdf', farbe, REICH_HAUCH));      // --paper
+}
 // Das Popup: Name mit dem Punkt in der Farbe des Reichs, darunter die Bühne. A und B: Stand davor und danach.
 function forschZeigen(pi, k, A, B) {
   forschSchliessen(true);
@@ -67,6 +76,7 @@ function forschZeigen(pi, k, A, B) {
   const still = forschStill();
   const box = $('fpop'), t = k === 'singularitaet' ? SINGULARITY : TECH_BY_KEY[k], civ = civOf(B.players[pi]);
   box.querySelector('.fpop-name').innerHTML = `<i style="background:${civ.color}"></i>${esc(t.n)}`;
+  reichKarte(box.querySelector('.fpop-karte'), civ.color);
   const lauf = { timer: [], raf: 0, seit: Date.now(), k };
   forschLauf = lauf;
   const { art, dauer } = forschBuehne(box, box.querySelector('.fpop-buehne'), pi, k, A, B, lauf, still);
@@ -139,7 +149,7 @@ function forschBalken(buehne, { a, b, lauf, warte, wachsen, still }) {
   buehne.innerHTML = '<div class="fb">' + [0, 1, 2].map(i => {
     const d = b[i] - a[i];
     return `<div class="fb-z${d ? ' neu' : ''}" data-y="${i}" style="--f:${YIELD_CHIP[i]}">` +
-      `<span class="fb-i">${Y_ICON[i]}</span><span class="fb-s"><i style="width:${breite(still ? b[i] : a[i])}"></i></span>` +
+      `<span class="fb-i">${yIcon(i)}</span><span class="fb-s"><i style="width:${breite(still ? b[i] : a[i])}"></i></span>` +
       `<b class="fb-n${(still ? b[i] : a[i]) < 0 ? ' minus' : ''}">${forschZahl(still ? b[i] : a[i])}</b>` +
       `<em class="fb-d${d < 0 ? ' minus' : ''}">${d ? (d > 0 ? '+' : '−') + Math.abs(d) : ''}</em></div>`;
   }).join('') + '</div>';
@@ -197,7 +207,7 @@ function forschFeld(buehne, { A, B, pi, k, gewinn, lauf, warte, still }) {
     svg.appendChild(g);
     if (neu && !still && ya[i] > 0) lauf.timer.push(setTimeout(() => { zahl.textContent = yb[i]; }, warte));
   });
-  const plus = gewinn.map((d, i) => d ? `<span style="color:${d > 0 ? YIELD_CHIP[i] : 'var(--red)'}">${d > 0 ? '+' : '−'}${Math.abs(d)}${Y_ICON[i]}</span>` : '').join('');
+  const plus = gewinn.map((d, i) => d ? `<span style="color:${d > 0 ? YIELD_CHIP[i] : 'var(--red)'}">${d > 0 ? '+' : '−'}${Math.abs(d)}${yIcon(i)}</span>` : '').join('');
   buehne.innerHTML = '<div class="ff"></div>';
   const ff = buehne.firstChild;
   ff.appendChild(svg);
@@ -274,6 +284,19 @@ function fxArmee(p, x, y, civ, gr = 25) {
 }
 // Ertragszeichen wie im Gründungsmodus (yieldMark), etwa `r` im Halbmesser
 const fxChip = (p, x, y, i, txt, r = 9) => yieldMark(p, x, y, i, txt, r / 8);
+/* Ein Wert mit seinem Ertragszeichen dahinter, zusammen mittig um x auf der Grundlinie y (v123, statt der Emojis).
+   Die Schrift der Bühnen ist dicktengleich, die Breite der Zahl also bekannt. `i` null: nur die Zahl. */
+const FX_WERT_K = 1 / 17;                  // Größe des Zeichens je Schriftgröße
+const fxWertBreite = (txt, i, gr) => String(txt).length * gr * 0.6 + (i == null ? 0 : gr * 0.12 + [14.2, 20.4, 14][i] * gr * FX_WERT_K);
+function fxWert(p, x, y, txt, i, o = {}) {
+  const gr = o.gr || 16, g = p.appendChild(svgEl('g', o.cls ? { class: o.cls } : {}));
+  const links = x - fxWertBreite(txt, i, gr) / 2, zahl = String(txt).length * gr * 0.6;
+  fxText(g, links + zahl / 2, y, txt, { gr, farbe: o.farbe });
+  if (i != null) fxZeichen(g, links + zahl + gr * 0.12 + [7.1, 10.2, 7][i] * gr * FX_WERT_K, y, i, gr);
+  return g;
+}
+// Das Zeichen allein, so groß und so hoch wie Schrift der Größe `gr` auf der Grundlinie y
+const fxZeichen = (p, x, y, i, gr) => yieldMark(p, x, y - gr * 0.34, i, '', gr * FX_WERT_K, { 'data-y': i });
 // Weltwunder: die Raute wie unter einer Stadt
 function fxWunder(p, x, y, s = 2) {
   const g = svgEl('g', { transform: `translate(${x},${y}) scale(${s})` });
@@ -306,17 +329,18 @@ function fxPfeil(p, x1, x2, y, farbe = FX_BLASS) {
   p.appendChild(svgEl('line', { x1, y1: y, x2: x2 - 6, y2: y, stroke: farbe, 'stroke-width': 2, 'stroke-linecap': 'round' }));
   p.appendChild(svgEl('path', { d: `M${x2 - 8},${y - 5} L${x2},${y} L${x2 - 8},${y + 5}`, fill: 'none', stroke: farbe, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 }
-// Ein Wert wird zum anderen: der alte bleibt durchgestrichen stehen, der neue kommt daneben
+// Ein Wert wird zum anderen: der alte bleibt durchgestrichen stehen, der neue kommt daneben; `o.zeichen`: der
+// Ertrag, in dem beide gemessen sind
 function fxAltNeu(p, x, y, alt, neu, o = {}) {
-  const gr = o.gr || 22, abstand = o.abstand || 58;
+  const gr = o.gr || 22, abstand = o.abstand || 58, i = o.zeichen;
   if (alt != null && alt !== neu) {
-    fxText(p, x - abstand / 2, y, alt, { gr, farbe: FX_BLASS, cls: 'fx-blass' });
-    const w = Math.max(16, String(alt).length * gr * 0.58);
+    fxWert(p, x - abstand / 2, y, alt, i, { gr, farbe: FX_BLASS, cls: 'fx-blass' });
+    const w = Math.max(16, fxWertBreite(alt, i, gr));
     fxStrich(p, x - abstand / 2 - w / 2 - 2, y - gr * 0.33, x - abstand / 2 + w / 2 + 2, y - gr * 0.33, { farbe: FX_ROT, dick: 2.6 });
-    fxText(fxG(p, x + abstand / 2, y, 'fx-spaet'), 0, 0, neu, { gr, farbe: o.farbe });
+    fxWert(fxG(p, x + abstand / 2, y, 'fx-spaet'), 0, 0, neu, i, { gr, farbe: o.farbe });
     return;
   }
-  fxText(fxG(p, x, y, alt == null ? 'fx-spaet' : ''), 0, 0, neu, { gr, farbe: o.farbe });
+  fxWert(fxG(p, x, y, alt == null ? 'fx-spaet' : ''), 0, 0, neu, i, { gr, farbe: o.farbe });
 }
 // Was dazukommt, unter oder neben einer Zahl: grün, rot wenn es weniger wird; nichts bei 0
 function fxPlus(p, x, y, d, gr = 15) {
@@ -391,11 +415,11 @@ const FX_TAUSCH = {
 function fxTausch(buehne, ctx) {
   const d = FX_TAUSCH[ctx.k], svg = fxBuehne(buehne);
   const rA = rates(ctx.A, ctx.pi), rB = rates(ctx.B, ctx.pi);
-  const icon = i => i === 'pop' ? '👥' : Y_ICON[i];
-  fxText(svg, 48, 48, icon(d.von), { gr: 30 });
-  fxText(fxG(svg, 192, 48, 'fx-hops', 'animation-delay:calc(var(--warte) + var(--wachsen) * .85)'), 0, 0, icon(d.nach), { gr: 30 });
+  const icon = (p, x, y, i, gr) => i === 'pop' ? fxText(p, x, y, '👥', { gr }) : fxZeichen(p, x, y, i, gr);
+  icon(svg, 48, 48, d.von, 30);
+  icon(fxG(svg, 192, 48, 'fx-hops', 'animation-delay:calc(var(--warte) + var(--wachsen) * .85)'), 0, 0, d.nach, 30);
   fxPfeil(svg, 76, 160, 38);
-  fxText(fxG(svg, 192, 48, 'fx-flug', '--dx:-144px'), 0, 0, icon(d.von), { gr: 24 });
+  icon(fxG(svg, 192, 48, 'fx-flug', '--dx:-144px'), 0, 0, d.von, 24);
   const kurs = k => k ? `${k[0]} : ${k[1]}` : null;
   const alt = kurs(d.alt(rA)), neu = kurs(d.neu(rB));
   fxAltNeu(svg, 118, 76, alt === neu ? null : alt, neu, { gr: 17, abstand: 74 });
@@ -404,19 +428,19 @@ function fxTausch(buehne, ctx) {
 // Billiger: das Ding, daneben sein Preis – der alte durchgestrichen, der neue daneben
 function fxBilliger(buehne, ctx) {
   const { k, A, B, pi, civ } = ctx, svg = fxBuehne(buehne);
-  let alt, neu, einheit = '🪙';
-  const g = fxG(svg, 62, 50);
+  let alt, neu, zeichen = 2;                // Münzen
+  const g = fxG(svg, k === 'kartografie' ? 52 : 62, 50);
   if (k === 'stahl' || k === 'panzer') { alt = powerPrice(A, pi); neu = powerPrice(B, pi); fxText(g, 0, 11, '⚔︎', { gr: 34, farbe: civ.color }); }
   else if (k === 'demokratie' || k === 'nationalismus') { alt = armyCost(A, pi); neu = armyCost(B, pi); fxArmee(g, 0, 0, civ, 36); }
   else if (k === 'baukraene') { alt = wonderCost(A, pi); neu = wonderCost(B, pi); fxWunder(g, 0, 0, 2.4); }
   else {                                   // Kartografie: der Weg (hier 3 Felder) kostet nichts mehr
     const n = citiesOf(A, pi).length, st = n * (n + 1) / 2;
-    alt = foundCostOf(A.players[pi], st, 3); neu = foundCostOf(B.players[pi], st, 3); einheit = '🌾';
+    alt = foundCostOf(A.players[pi], st, 3); neu = foundCostOf(B.players[pi], st, 3); zeichen = 1;
     fxStadt(g, -24, 0, civ, 2, false, 0.62);
     for (let i = 0; i < 3; i++) g.appendChild(svgEl('circle', { cx: -6 + i * 12, cy: 0, r: 2.6, fill: FX_TINTE, class: 'fx-weg', style: fxSpaeter(i * 90) }));
     g.appendChild(svgEl('path', { d: 'M30,8 L30,-14 L42,-9 L30,-4', fill: civ.color, stroke: FX_TINTE, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }));
   }
-  fxAltNeu(svg, 168, 60, alt + einheit, neu + einheit, { gr: 21, abstand: 70 });
+  fxAltNeu(svg, 168, 60, alt, neu, { gr: 21, abstand: 70, zeichen });
 }
 /* Wissenschaftliche Methode: je Zeitalter eine Kachel (Punkte = Zeitalter), dazu die Singularität (✦);
    darunter, was sie dort spart – die Zahlen des Texts, im Marathon doppelt, im alten Techtree die alten
@@ -551,8 +575,8 @@ function fxWachstum(buehne, ctx) {
     fxText(g, 0, 4.5, '+1', { gr: 12, farbe: st.frei ? '#fff' : FX_TINTE });
   });
   const pA = growPrice(A, pi, ct), pB = growPrice(B, pi, ct);
-  fxText(svg, 36, 94, pA.food + '🌾', { gr: 15 });
-  fxText(svg, 82, 94, pA.coins + '🪙', { gr: 15, cls: pB.coins < pA.coins ? 'fx-blass' : '' });
+  fxWert(svg, 36, 94, pA.food, 1, { gr: 15 });
+  fxWert(svg, 82, 94, pA.coins, 2, { gr: 15, cls: pB.coins < pA.coins ? 'fx-blass' : '' });
   if (pB.coins < pA.coins) fxStrich(svg, 64, 89, 100, 89, { farbe: FX_ROT, dick: 2.4 });
 }
 // Straßen und Eisenbahn: zwei Städte, der Weg zieht sich, danach der Zuschlag je Ertrag (Handelsroute)
@@ -579,7 +603,7 @@ function fxKopieren(buehne, ctx) {
   fxKarte(kopie, 0, 0, { rand: '#9fb37a', fill: '#dfe7cf' });
   marke(fxG(kopie, 0, 0, 'fx-spaet'), civ);
   fxPfeil(svg, 80, 158, 46);
-  fxText(svg, 120, 94, { kundschafterei: '2×🪙', spionage: '1×🪙', internet: '0🪙' }[k], { gr: 17 });
+  fxWert(svg, 120, 94, { kundschafterei: '2×', spionage: '1×', internet: '0' }[k], 2, { gr: 17 });
 }
 // Sieg näher: die Weltbevölkerung als Balken, der eigene Anteil, die Schwelle rückt heran
 function fxSieg(buehne, ctx) {
@@ -641,7 +665,7 @@ function fxSklaverei(buehne, ctx) {
   const st = fxStadt(svg, x, y, civ, pop, ct.cap, 1.3);
   fxZaehlen(ctx, st.zahl, pop, pop - 1);
   fxText(fxG(svg, x + 30, y - 24, 'fx-auf'), 0, 0, '−1', { gr: 16, farbe: FX_ROT });
-  fxText(fxG(svg, 176, 62, 'fx-gleit', '--dy:16px;animation-delay:var(--danach)'), 0, 0, '+' + SLAVERY_COINS + '🪙', { gr: 22, farbe: '#b07a12' });
+  fxWert(fxG(svg, 176, 62, 'fx-gleit', '--dy:16px;animation-delay:var(--danach)'), 0, 0, '+' + SLAVERY_COINS, 2, { gr: 22, farbe: YIELD_CHIP[2] });
 }
 // Kolonialismus: drei herrenlose Felder bekommen die Grenze des Reichs
 function fxKolonialismus(buehne, ctx) {
