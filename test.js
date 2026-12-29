@@ -314,6 +314,36 @@ const spotBy = (S, city) => neighbors(city.r, city.c).find(([r, c]) =>
   G2.players[0].res = { sci: 0, food: 0, coins: 0 };
   eq([unspent(G2, 0).kaufbar.includes('forschung'), unspent(G2, 0).frei], [true, freeActions(G2, 0)],
     'Griechenland: Technologien zu 0 sind auch ohne Vorrat zu haben; frei = freeActions');
+  /* v124 (Anweisung des Autors): offene Ansprüche auf Felder fragen mit – aus Kolonialismus wie als Venedig –,
+     solange es ein Feld gibt, das die Karte dafür anbietet. An „Fähigkeiten" zählen sie nicht. */
+  {
+    const K = mk('russland'), q = K.players[0];
+    q.res = { sci: 0, food: 0, coins: 0 };
+    const frei = () => unspent(K, 0).frei;
+    const herrenlos = () => K.map.rows.flatMap((row, r) => [...row].map((_, c) => [r, c]))
+      .filter(([r, c]) => !isOff(terrainAt(K, r, c)) && !cityAt(K, r, c) && !K.players.some((_, i) => controlledTiles(K, i).has(key(r, c))));
+    eq(frei(), [], 'ohne Kolonialismus keine Ansprüche');
+    q.techs.kolonialismus = true;
+    eq([frei(), freeActions(K, 0)], [['felder'], []], 'mit Kolonialismus: am Zugende ja, an „Fähigkeiten" nicht');
+    for (let n = COLONY_CLAIMS; n; n--) {
+      eq(frei(), ['felder'], n + ' offen');
+      eq(claimTile(K, 0, ...herrenlos()[0]), null, 'beansprucht');
+    }
+    eq(frei(), [], 'alle verbraucht');
+    K.round++;
+    eq(frei(), ['felder'], 'nächste Runde wieder');
+    // nur noch ein Feld ist herrenlos: es zählt – außer eine Armee steht darauf (das Blatt bietet es dort nicht an)
+    const [letztes, ...rest] = herrenlos();
+    K.bought[1] = (K.bought[1] || []).concat(rest.map(([r, c]) => key(r, c)));
+    eq([herrenlos(), frei()], [[letztes], ['felder']], 'ein einziges herrenloses Feld genügt');
+    K.armies.push({ id: K.nextId++, owner: 1, r: letztes[0], c: letztes[1], mp: 0, born: 0 });
+    eq(frei(), [], '… nicht unter einer Armee');
+    K.armies.pop();
+    K.bought[1].push(key(...letztes));
+    eq([herrenlos(), claimsLeft(K, 0), frei()], [[], COLONY_CLAIMS, []], 'kein herrenloses Feld mehr: keine Frage');
+    const V = mk('venedig'); V.players[0].res = { sci: 0, food: 0, coins: 0 };
+    eq(unspent(V, 0).frei.includes('felder'), true, 'Venedig: auch ohne Kolonialismus');
+  }
   // Die Farben der Reiche sind #rrggbb – die Stadtscheibe mischt sie ins Beige (cityFill, v109)
   eq(CIVS.concat(BARB_CIV).every(c => /^#[0-9a-f]{6}$/i.test(c.color)), true, 'Reichsfarben als #rrggbb');
 }
@@ -681,6 +711,7 @@ const spotBy = (S, city) => neighbors(city.r, city.c).find(([r, c]) =>
   eq([RAIL_STEP,
     /und 1\/10, wenn beide eine Eisenbahn haben/.test(ui) && /Bewegung 1\/10 Punkt/.test(ui), /and 1\/10 when both have a railway/.test(en) && /movement 1\/10 point/.test(en)],
   [0.1, true, true], 'Regelbogen und Eisenbahnknopf nennen 1/10, deutsch und englisch');
+  eq([/kostet 1 – oder den Rest, wenn weniger übrig ist\./.test(ui), /costs 1 – or whatever is left, if that is less\./.test(en)], [true, true], 'Regelbogen nennt die Restbewegung (v122), deutsch und englisch');
   eq([/drei Zügen|drei deiner Züge|1 von 3|Belagerung 1\/3/.test(ui), /three turns|three of your turns|1 of 3/.test(en)],
   [false, false], 'keine drei Treffer mehr in Oberfläche und Übersetzung – wieder zwei in Folge');
 }
@@ -1792,6 +1823,22 @@ const spotBy = (S, city) => neighbors(city.r, city.c).find(([r, c]) =>
     p.techs.panzerschiff = true; w.push(moveAllowance(S, 0));
     p.techs.luftwaffe = true; w.push(moveAllowance(S, 0));
     eq(w, [3, 6, 9], 'Regelbogen: 3 Bewegungspunkte, mit Panzerschiff 6, mit Luftwaffe 9');
+  }
+  // „ein Schritt aufs Nachbarfeld kostet 1 – oder den Rest, wenn weniger übrig ist" (v122, Anweisung des Autors)
+  { const S = leer(), armee = (r, c, mp, owner = 0) => { const a = { id: S.nextId++, owner, r, c, mp, born: -1 }; S.armies.push(a); return a; };
+    const felder = a => [...armyReach(S, a).keys()].sort().join(' '), ringsum = (r, c) => neighbors(r, c).map(([x, y]) => key(x, y)).sort().join(' ');
+    const a = armee(2, 4, 0.1);
+    eq([felder(a), moveArmy(S, a, 2, 5), a.mp, felder(a), !!moveArmy(S, a, 2, 6)], [ringsum(2, 4), null, 0, '', true],
+      'Regelbogen: 0,1 Bewegung reicht für jedes Nachbarfeld – danach ist nichts mehr übrig');
+    const b = armee(8, 4, 3); b.halted = true;
+    eq([felder(armee(5, 4, 0)), felder(b)], ['', ''], '… ohne Bewegung geht nichts, und in einer Kontrollzone angehalten auch nicht');
+    // ein Schritt Straße, dann übers Land: 0,5 + 1 + 1, der letzte Schritt mit dem halben Rest
+    S.armies.length = 0; S.roads[key(5, 3)] = 1; S.roads[key(5, 4)] = 1;
+    const c = armee(5, 3, 3), R = armyReach(S, c);
+    eq([R.get(key(5, 6)), R.get(key(5, 7)), R.has(key(5, 8)), reachable(5, 3, 3, () => true, (...z) => moveCost(S, ...z), true).has(key(5, 7))], [2.5, 3, false, false],
+      'Regelbogen: nach einem halben Schritt Straße noch drei Felder – bis v121 zwei');
+    // KI und Bots rechnen mit derselben Regel
+    eq([kiReachKeys(S, 0, 5, 3, 3).has(key(5, 7)), botReach(S, 0, c).tiles.some(([r, x]) => r === 5 && x === 7)], [true, true], '… für KI und Bots genauso');
   }
   // „Eine Armee, die in einer Stadt entsteht, muss sie im selben Zug verlassen."
   { const S = leer(), ct = stadt(S, 0, 4, 4, true);
@@ -5464,8 +5511,8 @@ const spielArt = mode => mode === 'duell'
     eq(baseIncome(S, 0).food, 1, 'Ausgangslage: 1 Nahrung über dem Verbrauch');
     const r = growAll(S, 0, 'paid');
     eq([r.done, pops(S)], [1, [6, 6, 6]], 'Nahrungsgrenze: genau eine Stadt wächst – die kleinste');
-    eq(r.why, [T('Nahrungsproduktion würde negativ – Gentechnik oder Massenmedien nötig.'),
-      T('Nahrungsproduktion würde negativ – Gentechnik oder Massenmedien nötig.')], 'die übrigen nennen die Nahrungsgrenze');
+    eq(r.why, [T('Zu wenig Nahrungseinkommen.'),
+      T('Zu wenig Nahrungseinkommen.')], 'die übrigen nennen die Nahrungsgrenze');
     S.players[0].techs.gentechnik = true;
     eq(growAll(S, 0, 'paid').done, 2, 'Gentechnik hebt die Grenze auf: die übrigen wachsen');
   }
@@ -7015,7 +7062,7 @@ for (const n of [2, 3, 4]) {
   eq(TIPS[0], DATA_EN.tips[0], 'Spieltipps wechseln mit');
   eq(TIPS.some(t => /[äöüß]/.test(t)), false,
     'auf Englisch ist kein deutscher Tipp übrig: ' + (TIPS.find(t => /[äöüß]/.test(t)) || '').slice(0, 40));
-  eq(TILE_SHAPES[2].name, 'Tile map (8 triangles)', 'Kartenformen wechseln');
+  eq([TILE_SHAPES[2].name, MAPS[0].name, EVENT_MODES.map(m => m.n).join()], ['Tile map', 'Original map', 'Hard,Light'], 'Kartenformen, Karte und Ereignisstärke wechseln (seit v122 ohne Klammern)');
   // techEffect rechnet weiter mit den Duellschwellen, jetzt auf Englisch
   eq(techEffect(TECH_BY_KEY.theologie, { duel: true }), `>${bruch(VT.duell.theologie)} of the population to win`,
     'Duellschwellen auch auf Englisch');
@@ -7044,7 +7091,7 @@ for (const n of [2, 3, 4]) {
      so sieben Leichen (eine Rasterkarte, die es nicht mehr gibt, und alte Tutorialtitel).
      Verglichen wird mit normalisierten Leerzeichen, weil Sätze im Markup umbrochen sind.
      Die Grenze sind die zwei Flaggen-Schlüssel: sie stehen in der Zeile der
-     Symbol-Identitäten (🔬🌾🪙 …), die Fehlmeldungen von T() abfängt – `langRow` nimmt
+     Symbol-Identitäten (👥⚔ …), die Fehlmeldungen von T() abfängt – `langRow` nimmt
      die Flaggen direkt aus LANGS, ohne T(). Die Zahl darf sinken, nicht steigen. */
   {
     const norm = x => x.replace(/\s+/g, ' ');
@@ -7075,6 +7122,40 @@ for (const n of [2, 3, 4]) {
     while (!S.over && guard++ < 400) { botTurn(S, S.cur); if (S.over) break; endTurn(S); }
     eq(!!S.over, true, 'und läuft genauso durch');
   }
+  /* Kein deutsches Wort im englischen Spiel (v122, gemeldet vom Autor): T() meldet nur, was es übersetzen soll und
+     nicht kann – nicht, was an ihm vorbeigeht. So stand im englischen Protokoll noch „Neues Spiel —", „Siedler findet
+     keinen Platz", „Rundenende: …" und am Spielende „Punktvergleich". Hier ganze Partien auf Englisch, jede Zeile
+     gegen den Wortschatz: Wörter, die in deutschen Texten vorkommen und in keinem englischen. */
+  {
+    const worte = t => String(t).replace(/<[^>]*>/g, ' ').toLowerCase().match(/[a-zäöüß]{3,}/g) || [];
+    const de = new Set(), en = new Set();
+    const lerne = (x, ziel) => { if (typeof x === 'string') worte(x).forEach(w => ziel.add(w)); else if (x && typeof x === 'object') Object.values(x).forEach(v => lerne(v, ziel)); };
+    lerne(DATA_DE, de); lerne(Object.keys(UI_EN), de); lerne(DATA_EN, en); lerne(Object.values(UI_EN), en); lerne(CITY_NAMES, en);
+    const deutsch = t => worte(t).filter(w => de.has(w) && !en.has(w));
+    eq([deutsch('England: Siedler findet keinen Platz.').length > 1, deutsch('Neues Spiel — England').length, deutsch('England: York founded on 5/6.').length], [true, 2, 0], 'der Wortschatz unterscheidet die Sprachen');
+    const lauf = (cfg, runden) => {
+      const S = newGame(cfg);
+      for (let n = 0; !S.over && n < runden * S.players.length; n++) { if (S.players[S.cur].kind === 'ki') kiTurn(S, S.cur); else botTurn(S, S.cur); if (S.over) break; finishTurn(S, []); if (!S.over) advanceTurn(S); }
+      return S;
+    };
+    const sitze = (n, arten) => CIVS.slice(0, n).map((c, i) => ({ civ: c.k, kind: arten[i % arten.length], diff: 'david', kiLevel: 'leicht' }));
+    const partien = [
+      lauf({ seed: 11, players: sitze(4, ['bot']), events: true, eventMode: 'hard', wonders: true }, 40),
+      lauf({ seed: 12, players: sitze(4, ['ki', 'bot']), events: true, eventMode: 'easy', wonders: true }, 14),
+      lauf({ seed: 13, players: sitze(2, ['bot', 'ki']), duel: true }, 25)];
+    // ein Spielende nach Punkten: zwei Ansprüche in derselben Runde; der Koloss
+    const P = newGame({ seed: 14, players: sitze(2, ['bot']), wonders: true });
+    claimVictory(P, 0, T('Forschungssieg (Singularität)')); claimVictory(P, 1, T('Kultursieg (Weltwunder der Stufe 3)')); P.round = P.endRound; resolveClaims(P);
+    P.players[0].kind = 'human'; applyWonderEffect(P, 0, capitalOf(P, 0), WONDER_BY_KEY.koloss);
+    partien.push(P);
+    const zeilen = partien.flatMap(S => S.log.map(l => l.m).concat(S.over ? [S.over.how] : []));
+    const rest = zeilen.filter(z => deutsch(z).length);
+    eq([zeilen.length > 1500, [...new Set(rest)].slice(0, 5)], [true, []], `${zeilen.length} Zeilen aus englischen Partien, kein deutsches Wort`);
+    eq([...new Set(zeilen.filter(z => /:[^\s\d/]/.test(z.replace(/<[^>]*>/g, ''))))].slice(0, 5), [], '… und nach jedem Doppelpunkt ein Leerzeichen („(Middle Ages):Steel", bis v121)');
+    eq([P.over.how, /^New game — 1 vs 1: /.test(partien[2].log[0].m), P.log.some(l => /^End of the round: /.test(l.m))],
+      ['Research victory (Singularity) · points at the end of the round: ' + P.over.score.map(x => civOf(P.players[x.pi]).n + ' ' + x.total).join(', '), true, true], 'Protokollkopf und Spielende auf Englisch');
+  }
+  clearMissing();
   setLang('de', { quiet: true });
   eq([TECH_BY_KEY.schrift.n, TERRAIN.G.name, AGES[0], TILE_POOL[0].n],
     ['Schrift', 'Grasland', 'Antike', 'Weite Ebene'], 'zurück auf Deutsch stimmt alles wieder');
@@ -7271,10 +7352,42 @@ for (const n of [2, 3, 4]) {
       const pass = (r, c) => canPass(S, pi, r, c) ? (zocStop(S, pi, r, c) ? 'stop' : true) : false;
       const cost = (r1, c1, r2, c2) => moveCost(S, r1, c1, r2, c2);
       n++;
-      if (!gleich(alt(a.r, a.c, mp, pass, cost), reachable(a.r, a.c, mp, pass, cost))) abw++;
+      if (!gleich(alt(a.r, a.c, mp, pass, cost), reachable(a.r, a.c, mp, pass, cost, true))) abw++;      // `genau`: ohne die Regel von v122
     }
   }
   eq([n > 100, abw], [true, 0], `reachable liefert dieselben Felder und Kosten wie die alte Fassung (${n} Vergleiche)`);
+  /* Restbewegung (v122, Anweisung des Autors: „as long as >0 movement points are left, an army should be able to move
+     to an adjacent tile"). Gegen eine zweite, anders gebaute Rechnung: je Feld die größte Bewegung, mit der man
+     dort ankommt – solange sich eine verbessert; mit einem Rest über 0 geht es ein Feld weiter, der Rest ist dann weg. */
+  const reste = (startR, startC, budget, passable, edgeCost) => {
+    const rest = new Map([[key(startR, startC), budget]]), halt = new Set();
+    for (let neu = true; neu;) {
+      neu = false;
+      for (const [k, hier] of [...rest]) {
+        if (hier <= 0 || (halt.has(k) && k !== key(startR, startC))) continue;
+        const [r, c] = unkey(k);
+        for (const [nr, nc] of neighbors(r, c)) {
+          const pp = passable(nr, nc), kn = key(nr, nc);
+          if (!pp) continue;
+          const dann = Math.max(0, Math.round((hier - edgeCost(r, c, nr, nc)) * 1e6) / 1e6);
+          if (rest.has(kn) && rest.get(kn) >= dann) continue;
+          rest.set(kn, dann); if (pp === 'stop') halt.add(kn); neu = true;
+        }
+      }
+    }
+    rest.delete(key(startR, startC));
+    return new Map([...rest].map(([k, v]) => [k, budget - v]));
+  };
+  let n2 = 0, abw2 = 0, weiter = 0;
+  for (const a of S.armies) for (const mp of [0, 0.1, 0.5, 1, 1.4, 2.5, 3, 6]) {
+    const pi = a.owner, cost = (r1, c1, r2, c2) => moveCost(S, r1, c1, r2, c2);
+    const pass = (r, c) => canPass(S, pi, r, c) ? (zocStop(S, pi, r, c) ? 'stop' : true) : false;
+    const neu = reachable(a.r, a.c, mp, pass, cost);
+    n2++;
+    if (!gleich(reste(a.r, a.c, mp, pass, cost), neu)) abw2++;
+    if (neu.size > reachable(a.r, a.c, mp, pass, cost, true).size) weiter++;
+  }
+  eq([n2 > 40, abw2, weiter > 10], [true, 0, true], `Restbewegung: dieselben Felder wie eine zweite Rechnung (${n2} Vergleiche, ${weiter}-mal weiter als bis v121)`);
 }
 /* ============================================================ KI (js/ki.js, v77)
    Die KI spielt nach den Regeln für Menschen. Geprüft wird: dass sie das wirklich tut
@@ -8232,7 +8345,7 @@ function kiAbwehrLage(popKI, gross) {
     // v120: mit einem Defizit und Massenmedien erst versorgen (alle übrigen Aktionen: Abschnitt v120)
     const H = spiel('china'), h = H.players[0];
     h.techs.massenmedien = true; capitalOf(H, 0).pop = 40; beginTurn(H); h.res.coins = 9;
-    const nein = collectIncomeNow(H, 0) === T('Erst die Bevölkerung versorgen: %s 🌾 fehlen.', h.foodDeficit);
+    const nein = collectIncomeNow(H, 0) === T('Erst die Bevölkerung versorgen: %s Nahrung fehlen.', h.foodDeficit);
     h.foodDeficit = 0;
     eq([nein, collectIncomeNow(H, 0)], [true, null], 'mit Nahrungsdefizit erst nach dem Versorgen');
     eq(collectIncomeNow(spiel('griechenland'), 0), T('Das kann nur China.'), 'andere können das nicht');
@@ -8426,6 +8539,23 @@ function kiAbwehrLage(popKI, gross) {
     eq([enden.length > 8, V.hist.acts.some(a => a.f === 'botTurn'), abw], [true, true, []],
       `vier Reiche mit Bot, Ereignissen und Wundern: ${enden.length} Zugenden, jedes nachgespielt gleich (${V.hist.acts.length} Aktionen)`);
   }
+  /* Bots nach der Bewegungsregel ihrer Zeit (v122): ein Bot-Zug wird nachgerechnet – einer von vor v122 ohne die
+     Restbewegung, sonst stünden seine Armeen auf dem Brett woanders als damals */
+  {
+    const W = newGame({ seed: 71, players: CIVS.map(c => ({ civ: c.k, kind: 'bot', diff: 'prinz' })) });
+    W.map.rows.forEach((z, r) => [...z].forEach((_, c) => { if (isLand(W, r, c) && (r + c) % 3) W.roads[key(r, c)] = 1; }));
+    histZiel(W);
+    for (let n = 0; n < 24 && !W.over; n++) { W.altSchritt = true; botTurn(W, W.cur); delete W.altSchritt; if (W.over) break; finishTurn(W, []); if (!W.over) advanceTurn(W); }
+    histZiel(null);
+    const w = W.hist, st = JSON.parse(w.start); delete st.altSchritt; w.start = JSON.stringify(st);
+    const zuege = w.acts.filter(a => a.f === 'botTurn');
+    const gezeichnet = zuege.every(a => a.v === 122) && w.acts.every(a => a.f === 'botTurn' || !('v' in a));
+    zuege.forEach(a => { delete a.v; });
+    const alt = bild(histStand(w)) === bild(W);
+    zuege.forEach(a => { a.v = 122; });
+    eq([zuege.length > 8, gezeichnet, alt, bild(histStand(w)) === bild(W), 'altSchritt' in histStand(w)], [true, true, true, false, false],
+      `Bot-Züge von vor v122 (${zuege.length}): nachgespielt wie damals – mit der Restbewegung wäre es ein anderer Stand`);
+  }
   // Planspiele der KI und Vorschauen kopieren die Aufzeichnung nicht mit
   eq([kiClone(S, 1).hist, stateCopy(S).hist], [undefined, undefined], 'kiClone und stateCopy ohne hist');
   // nur die äußerste Aktion zählt: „Alle Städte wachsen" ist eine
@@ -8440,6 +8570,21 @@ function kiAbwehrLage(popKI, gross) {
     T2.players[0].res = { sci: 0, food: 50, coins: 50 };
     capitalOf(T2, 0).grown = 0;
     eq([growCity(T2, 0, capitalOf(T2, 0), 'paid'), T2.hist.acts.length], [null, 1], 'ohne Ziel (histZiel(null)) wird nichts aufgezeichnet');
+    /* Vor jeder Aktion gefragt (v123, HIST_DAVOR – „Rückgängig" im Tutorial): einmal je Aktion, auch wenn sie andere ruft;
+       gemerkt wird nur, was etwas getan hat, und nur in der laufenden Partie */
+    {
+      const T3 = stateCopy(T2), gefragt = [], gemerkt = [];
+      T3.hist = undefined; T3.players[0].techs.dampfmaschine = true; T3.players[0].res = { sci: 0, food: 50, coins: 50 };
+      histZiel(T3);
+      HIST_DAVOR = (X, name) => { gefragt.push(name); const pop = popOf(X, 0); return name === 'buyPower' ? null : () => gemerkt.push([name, popOf(X, 0) - pop]); };
+      const n = citiesOf(T3, 0).length;
+      growAll(T3, 0, 'free'); growAll(T3, 0, 'free');                       // das zweite Mal geht nichts mehr
+      buyPower(T3, 0, 1); T3.players[0].res.coins = 0; buyPower(T3, 0, 1);
+      histZiel(null);
+      collectIncomeNow(T3, 0);
+      HIST_DAVOR = null;
+      eq([gefragt, gemerkt], [['growAll', 'growAll', 'buyPower', 'buyPower'], [['growAll', n]]], 'vor der Aktion gefragt, danach gemerkt – je Aktion einmal, nur wenn sie zählt');
+    }
   }
   // feste Würfel: auf dem Brett hängt die Verfügbarkeit am Reich und an der Technologie, nicht an der Reihenfolge
   {
@@ -8697,7 +8842,7 @@ function kiAbwehrLage(popKI, gross) {
        Aufruf zweimal versucht: mit Defizit lehnt sie mit genau diesem Grund ab und ändert nichts, ohne geht
        sie. Welche Aktionen es gibt, sagt HIST_AKTIONEN – eine neue fällt hier auf. */
 {
-  const GRUND = n => `Erst die Bevölkerung versorgen: ${n} 🌾 fehlen.`;
+  const GRUND = n => `Erst die Bevölkerung versorgen: ${n} Nahrung fehlen.`;
   // Griechenland mit allem, was eine Aktion braucht; das Land bringt weniger, als die Bevölkerung isst
   const hungrig = (techs = ['massenmedien'], opts = {}) => {
     const S = mkX('griechenland', Object.assign({ wonders: true, ability: 'gratistech' }, opts));

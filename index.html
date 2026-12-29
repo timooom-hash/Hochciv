@@ -39,7 +39,6 @@ Required Notice: Copyright 2026 Thomas Pantle -->
 <section id="screen-setup" class="screen">
   <header class="bar">
     <button class="icon-btn" data-back>‹</button>
-    <h2>Aufbau</h2>
   </header>
   <div class="pad">
     <div class="seg wide" id="setup-mode">
@@ -78,11 +77,12 @@ Required Notice: Copyright 2026 Thomas Pantle -->
     <button class="hud-civ" id="hud-civ" title="Welt"><span id="hud-sym" class="civ-chip"></span>
       <span class="hud-who"><strong id="hud-name">—</strong><small id="hud-round">Runde 1</small></span></button>
     <div class="hud-res">
+      <button class="res undo" id="hud-undo" aria-label="Rückgängig" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 3.5 9.5l5 5M4 9.5h10.2a5.3 5.3 0 0 1 0 10.6H9.6"/></svg></button>
       <button class="res pop" id="hud-pop" title="Bevölkerung"><i>👥</i><b id="hud-popn">0</b><span class="pm"><span class="pf" id="hud-popf"></span><span class="pk" id="hud-popk"></span></span></button>
-      <span class="res sci" title="Wissenschaft"><i>🔬</i><b id="hud-sci">0</b></span>
-      <button class="res food" id="hud-feed" title="Nahrung"><i>🌾</i><b id="hud-food">0</b></button>
-      <span class="res coin" title="Münzen"><i>🪙</i><b id="hud-coins">0</b></span>
-      <span class="res pow" title="Macht"><i>⚔︎</i><b id="hud-power">0</b></span>
+      <button class="res sci" id="hud-tech" title="Wissenschaft"><i data-y="0"></i><b id="hud-sci">0</b></button>
+      <button class="res food" id="hud-feed" title="Nahrung"><i data-y="1"></i><b id="hud-food">0</b></button>
+      <span class="res coin" title="Münzen"><i data-y="2"></i><b id="hud-coins">0</b></span>
+      <button class="res pow" id="hud-macht" title="Macht"><i>⚔︎</i><b id="hud-power">0</b></button>
     </div>
   </header>
 
@@ -176,7 +176,7 @@ Required Notice: Copyright 2026 Thomas Pantle -->
 <!-- Vorschau einer Technologie beim Zeigen und Halten (v120), js/ui/vorschau.js -->
 <div id="tinfo" class="fpop tinfo" role="tooltip" hidden><div class="fpop-karte"><h3 class="fpop-name"></h3><div class="fpop-buehne"></div><div class="tinfo-text"></div></div></div>
 <!-- Alternatives Tutorial (v117): Erklärungen, js/ui/lehrgang.js -->
-<div id="lpop" class="lpop" hidden><div class="lpop-karte" role="dialog" aria-modal="true"><h3 class="lpop-titel"></h3><div class="lpop-inhalt"></div><button class="btn primary lpop-ok" id="lpop-ok">OK</button></div></div>
+<div id="lpop" class="lpop" hidden><div class="lpop-karte" role="dialog" aria-modal="true"><h3 class="lpop-titel"></h3><div class="lpop-inhalt"></div><div class="lpop-fuss"><button class="icon-btn" id="lpop-zurueck" aria-label="Zurück">‹</button><div class="lf-stand"></div><button class="btn primary lpop-ok" id="lpop-ok">OK</button></div><button class="lpop-zu" id="lpop-zu" aria-label="Überspringen">✕</button></div></div>
 
 <script src="js/data.js"></script>
 <script src="js/civs.js"></script>
@@ -198,6 +198,8 @@ Required Notice: Copyright 2026 Thomas Pantle -->
 <script src="js/ui/turns.js"></script>
 <script src="js/ui/forschung.js"></script>
 <script src="js/ui/lehrgang.js"></script>
+<script src="js/ui/lehrfenster.js"></script>
+<script src="js/ui/lehrkapitel.js"></script>
 <script src="js/ui/vorschau.js"></script>
 <script src="js/ui/end.js"></script>
 <script src="js/ui/world.js"></script>

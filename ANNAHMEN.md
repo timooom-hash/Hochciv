@@ -127,7 +127,8 @@ Datei beschreibt die Standardregeln; die experimentelle Variante v2 steht in Abs
 Straßen liegen auf Feldern, nicht auf Kanten: 1 Münze für nichts → Straße oder
 Straße → Eisenbahn, 2 Münzen für nichts → Eisenbahn. Ein Schritt zwischen zwei
 Feldern kostet ½ Bewegungspunkt, wenn beide mindestens eine Straße haben, und 0,
-wenn beide eine Eisenbahn haben.
+wenn beide eine Eisenbahn haben (seit v114 1/10). Seit v122 reicht jeder Rest über 0 für ein
+Nachbarfeld, auch für einen ganzen Schritt.
 
 **Stadtfelder zählen selbst als Straße bzw. Eisenbahn, sobald mindestens ein
 angrenzendes Feld die jeweilige Stufe hat.** Ein Weg endet also nicht am Stadtrand,
@@ -8184,3 +8185,384 @@ Fenster und Kopfzeile auf Papier liegen und dass sich die Karte davon abhebt und
 falsche Fassungen (grüner Grund, grüne Kopfzeile, Karten wie in v119) fielen auf. Der Schritt von v120, der den
 grünen Grund verlangte, ist fort. Keine Regel des Spiels hat sich geändert. Angesehen im Browser (Chromium): Bogen
 in allen Zuständen, Kapitel 1, Vorschau, Aufdecken, Legephase, kostenlose Technologie, Weltwunder, Telefon quer.
+
+## Weniger Text · Grenzen nebeneinander · Forschung in der Farbe des Reichs · Restbewegung (v122)
+
+Anweisung des Autors (29.12.), wörtlich:
+
+> Forget about the menu rework. Remove 1-25, 27, 28. Do 30, 31, 33, 34, 35. Also fix the german texts in the english version.
+> Then, change the optics of the borders. If they touch, only one border is visible, that shouldn’t be the case. Make it so they can be adjacent. Maybe also make them slightly thicker, but then fade inwards after a bit so they are more visible.
+> Make tech popups slightly color coded in the players color, so it’s easier to follow whats happening.
+> Clicking on a selected army should deselect it again.
+> Movement on roads/railroads works fine, but as long as >0 movement points are left, an army should be able to move to an adjacent tile (instead of needing a full movement point).
+> Clicking on the research (top right) should also open the research screen.
+
+Die Nummern gehören zu einer Liste entbehrlicher Texte, die der Autor sich davor hatte geben lassen. Nicht
+verlangt und unverändert: 26 (Sätze in den Kapiteln des Ersten Spiels), 29 (der Tipp am Spielende), 32 (die Wirkung
+auf Karten, die nicht zu haben sind), 36 (die Bewegung an den Straßenknöpfen), alles ab 37 und das Hauptmenü.
+
+### Texte
+
+| Nr. | Fort oder kürzer | Was bleibt |
+|---|---|---|
+| 1, 2 | Welt: „Dieses Spiel läuft ohne Ereignisse und ohne Weltwunder.“, „Der Spaltenwürfel ging ins Leere.“ | „Kein Ereignis in dieser Runde“ |
+| 3 | „Bots haben keine Fähigkeit“; im Marathon-Draft „noch keine Fähigkeit“, „Bot – ohne Fähigkeiten“ | die Stelle bleibt leer |
+| 4, 5, 6, 19 | Nahrung: der Hinweis auf Gentechnik und Massenmedien, „Münzen: 37 übrig · 1 Münze deckt 3 · 3 eingesetzt“, „Aus anderen Quellen bestreiten – höchstens …“, „deckt, was fehlt“, „deckt alles, was die Bevölkerung isst“ | die Rechnung und die Knöpfe; der eine, der gerade reicht, ist weiter rot abgesetzt |
+| 7 | Weltwunder bauen: „Kosten … · diese Stadt hat …/2 Wunder · verfügbar …“ | der Preis an jedem Knopf |
+| 8 | Kostenlose Technologie: „gratis“ auf jeder Karte, „Noch 2 kostenlose Technologie(n).“ | einmal „2 gratis“ |
+| 9 | Feldblatt: die Lage (`3/4`) | das Gelände |
+| 10, 24 | Stadtblatt: „auf 4“, „Dampfmaschine“, „gratis“, „Sklaverei“, „muss die Stadt noch verlassen“ | Preise und Gründe; dass eine Armee noch hinaus muss, sagt das Zugende, wenn man es vergisst |
+| 11 | Fähigkeiten: die Überschriften „Wachstum“ und „Sklaverei“ | die Knöpfe |
+| 12, 13, 23 | Welt: „Deine Weltwunder — Stufe 1: 0 · …“, „noch keins“, „Die Reiche in Zugfolge“, „Verfügbar, Stufe 1“ – auch beim Legen und im Draft | „Nächstes Wunder: 10🪙“; die Reiche sind nummeriert, die Stufe steht in der Ecke jeder Karte |
+| 14 | Meldungen „Straße gebaut“, „Eisenbahn gebaut“, „Alle Städte sind gewachsen.“ | „Gewachsen: 2 von 3 Städten.“, wenn es nicht alle waren |
+| 15 | Kampf: „Stadt 1/1 ·“, „Flanke 2/2 ·“ | der Ausgang: „Belagerung 1/2“, „hält“, „Armee zerstört“ |
+| 16 | Blatt eines KI- oder Bot-Zugs: „Runde 1“ und der Name des Reichs vor jeder Zeile | der Titel nennt es |
+| 17 | „Tippen auf die Karte überspringt · 3/7“ unter jeder Aktion | einmal je Gerät, siehe unten |
+| 18 | „Feld für die neue Stadt antippen“, „Zielfeld antippen“ | – |
+| 20 | „Plättchenkarte (14 Dreiecke)“, „Originalkarte (12 × 18)“, „Hart (jede Runde ein Ereignis)“ | die Namen ohne Klammer |
+| 21 | Draft: „(Wahl 1 von 6, Schlangenreihenfolge)“, „Zur Wahl“, „Hauptstadt im ersten Zug, ohne Fähigkeiten:“, „Starttechnologien:“, der Satz über dem Bogen | Erträge und Technologien ohne Beschriftung |
+| 22 | Legen: „Lage 1 von 3“, „Hauptstadt gesetzt – ‚Fertig‘, wenn es passt“, „Ertragsübersicht“ | – |
+| 25 | die Titel „Erstes Spiel“, „Menü“ und „Aufbau“ – das Fenster dahinter hat man eben geöffnet | kein Strich unter der leeren Zeile, nur das ✕ |
+| 27 | Regeln während einer Partie: die Liste aller Technologien | der Bogen; in den Regeln aus dem Hauptmenü steht sie weiter |
+| 28 | die Legende über dem Bogen („hat sie erforscht“, „könnte sie erforschen“) | beim Zeigen auf eine Marke |
+| 30 | Stadtblatt: „Griechenland · Hauptstadt · Bevölkerung 3 · Verteidigung 6“ | „🛡️ 6“ |
+| 31 | Titel des Bogens: „Technologien · 6 Wissenschaft verfügbar“ | „6 🔬“ – mit den Münzen, die einspringen, also mehr als in der Kopfzeile |
+| 33 | Zug beenden: „🔬 6 · 🌾 20 · 🪙 9 verfallen am Zugende – genug für: …“, „Noch offen: …“ | ein Satz: „Noch möglich: …“ |
+| 34 | „Nahrungsproduktion würde negativ – Gentechnik oder Massenmedien nötig.“ | „Zu wenig Nahrungseinkommen.“ |
+| 35 | Übergabe des Geräts beim Legen: „Verdeckt legen“ und zwei Sätze | das Reich als Titel, darunter „Plättchen ansehen“ |
+
+**Ausgelegt:**
+
+* **17:** Wörtlich gestrichen erführe niemand mehr, dass man die Züge überspringen kann. Der Hinweis steht deshalb
+  noch einmal – im allerersten Nachspiel auf dem Gerät (`prefs.tipp`) –, danach nie wieder; mehrere Kämpfe heißen
+  dann nur „3 Kämpfe“. Merkt sich das Gerät nichts, einmal, bis die App zu ist.
+* **21:** „★ Griechenland wählt Fähigkeit 1 von 2.“ bleibt: die einzige Stelle, die sagt, wer dran ist (die Zeile des
+  Reichs steht weiter unten, oft nicht im Bild).
+* **5:** „Nichts einzusetzen.“ ging mit seiner Zeile. **1, 13, 23** gelten auch für „Welt“ beim Legen.
+* **11:** Unter „Fähigkeiten“ stand die Liste einer kostenlosen Technologie über dem Wachstum. Ohne dessen Überschrift
+  hätten die Wachstumsknöpfe wie ein Teil der Liste ausgesehen; sie steht jetzt darunter.
+* **27:** Was die Bürokratie alles verdoppelt, stand im Spiel nur in dieser Liste. Ihre Vorschau nennt es jetzt:
+  „Deine Hauptstadt bringt das Doppelte – samt Umland, Handelsrouten, Ökologie, Gentechnik und beanspruchten Feldern.“
+
+**Eine Schwäche:** Protokoll und Blätter der KI nennen Felder weiter als `8/4`, und seit 9 fort ist, sieht man nirgends
+mehr, welches das ist.
+
+### Deutsch im englischen Spiel
+
+Diese Texte liefen an `T()` vorbei, deshalb hatte `missingStrings()` sie nie gemeldet: der Titel „Protokoll“, die
+Hinweise beim Zeigen auf die Kopfzeile („Nahrung“, „Wissenschaft“ …) und auf ✕; im Protokoll „Neues Spiel —“, „…
+Siedler findet keinen Platz.“, „Rundenende: …“, die Zeile des Kolosses und die Anlässe der Würfe („Wachstum“,
+„Technologiefeld (1–4)“, „verteidigt …“ und weitere); am Spielende „Punktvergleich am Rundenende“; im Editor die Fragen
+„Zeilen“ und „Spalten“; die Namen der Exportdateien. Was vor dem Sprachwechsel im Protokoll stand, bleibt wie bisher
+in der Sprache von damals.
+
+Gegen neue: `smoke.js` geht alle Fenster samt `title` und `aria-label` durch, dazu Protokoll, Fragen und
+Dateinamen; `test.js` liest 1736 Zeilen aus vier englischen Partien gegen den Wortschatz (Wörter, die in deutschen Texten
+vorkommen und in keinem englischen). Beide schlagen mit v121 an.
+
+Dabei gefunden: hinter „verfügbar in Militär (Mittelalter):“ fehlte das Leerzeichen, und der Richtungswurf der Bots nannte
+„2=Sü 3=Sü“ – beide Südrichtungen gleich, jetzt „2=SO 3=SW“.
+
+### Grenzen
+
+Bis v121 lag jede Grenze mitten auf der Feldkante, 3,5 breit; wo sich zwei Reiche berühren, malte das zweite über das
+erste. Jetzt liegt sie **ganz auf der eigenen Seite**: von der Kante 4,5 nach innen in der vollen Farbe, von dort bis 13
+verblassend (Feldradius 30; `reichsGrenze`, `GRENZE_FEST`, `GRENZE_TIEF` in `js/ui/map.js`). Berühren sich zwei, stehen
+beide nebeneinander. Die Farben sind dieselben. Gezeichnet wird je Kante ein Trapez: Geht die Grenze am selben Feld
+weiter, läuft seine Ecke zur Feldmitte, sonst an der Kante zum eigenen Nachbarfeld entlang – so schließt der Zug überall.
+Das Verblassen sind zehn hauchdünne Lagen, je Reich elf Pfade für die ganze Karte. Die Karte zeichnet sich damit in 4,6 statt
+4,0 ms, im Marathon in 11,7 statt 10,8 (Chromium auf dem Testrechner).
+
+### Forschung in der Farbe des Reichs
+
+Das Popup nach einer Forschung hat den Rand in der Farbe des Reichs und 14 % davon im Papier (`reichKarte`, `REICH_HAUCH`
+in `js/ui/forschung.js`) – bei jedem Reich, auch beim eigenen, und in den Erklärungen neuer Technologien im Ersten Spiel. Die
+Schrift bleibt gut lesbar (Kontrast der dunklen Schrift bei allen zwölf Reichen mindestens 10,4). **Ausgelegt:** Die Vorschau beim Zeigen
+und Halten ist nicht getönt – da hat niemand geforscht –, die übrigen Fenster des Ersten Spiels auch nicht.
+
+### Armee abwählen, Restbewegung, Wissenschaft oben rechts
+
+* **Abwählen:** Ein zweiter Tipp auf eine Armee wählt sie ab – während sie ein Ziel sucht und ebenso, wenn erst ihr Blatt
+  offen ist (es schließt sich). In einer Stadt gilt es für die Armee, die gerade ziehen soll.
+* **Restbewegung:** Solange noch etwas übrig ist, reicht es für ein Nachbarfeld, auch 0,1 für einen ganzen Schritt; danach
+  ist nichts mehr übrig (`reachable` in `js/hex.js`). Eine Armee mit 3 Bewegung kommt also nach einem halben Schritt
+  Straße noch drei Felder weit statt zwei. Mit 0 zieht keine, und wer in einer Kontrollzone hält, hält. **Ausgelegt:** Die
+  Regel gilt für alle, auch für KI und Bots.
+* **Aufzeichnungen:** Ein Bot-Zug steht im Analysebrett als eine Aktion und wird beim Nachspielen neu gerechnet – mit der neuen
+  Regel zöge er anders. Er trägt deshalb seit v122 die Fassung (`v: 122`); ohne sie rechnet das Brett ihn wie damals
+  (`S.altSchritt`). Gemessen an 12 Bot-Partien: so stimmen alle, ohne es weichen 6 ab. Die Züge von Menschen
+  und KI tragen ihre Ziele selbst.
+* **Wissenschaft oben rechts** öffnet den Technologiebogen, wann immer „Forschen“ es tut (nicht im Zug der KI, nicht
+  bevor versorgt ist).
+
+### Gemessen: was die Restbewegung an den Partien ändert
+
+KI gegen KI (Schwer), dieselben Startwerte (`tools_ki.js selbst`):
+
+| | | Forschung | Wirtschaft | Militär | Median der Endrunde | KI-Zug im Median |
+|---|---|---|---|---|---|---|
+| Duell, 200 Partien | v121 | 133 | 40 | 27 | 6 | 26 ms |
+| | v122 | 130 | 43 | 27 | 6 | 25 ms |
+| zu viert, 60 Partien | v121 | 36 | 6 | 18 | 6 | 58 ms |
+| | v122 | 34 | 4 | 22 | 6 | 61 ms |
+
+Kein nachweisbarer Unterschied; zu viert sind 60 Partien wenig. Von den 40 Partien der Gegenprobe verlaufen 21 anders als in
+v121, bei zwölf ist auch das Ergebnis ein anderes (Siegart, Runde oder Bevölkerung). Nimmt man die Regel und die geänderten Texte zurück, sind alle 40 bis auf jede Protokollzeile
+gleich – sonst hat sich an den Partien also nichts geändert.
+
+### Abgesichert (v122)
+
+`test.js` (2148 → 2159 Assertions): die Restbewegung gegen eine zweite, anders gebaute Rechnung, am Beispiel und für KI und
+Bots; Aufzeichnungen von vor v122; die englischen Partien Zeile für Zeile. `smoke.js` (196 → 203 Schritte): beide Grenzen an
+jeder gemeinsamen Kante, jede ganz im eigenen Feld, jeder Zug geschlossen; abwählen, ziehen mit 0,1, die Kopfzeile, die Farbe
+der Popups; der genaue Text der gekürzten Fenster. 28 absichtlich kaputte Fassungen: 26 fielen gleich auf, eine – Lücken in
+den Ecken der Grenze – erst, nachdem der Test ergänzt war; die letzte betrifft eine Zeile, die nie erreicht wird („Wurf“, falls
+ein Würfel keinen Anlass nennt – alle nennen einen). Gegenprobe gegen v121: siehe
+oben.
+
+Angesehen im Browser (Chromium): die geänderten Fenster in beiden Sprachen auf iPad quer und hoch, Telefon quer und hoch und
+1080p, ein ganzer Zug mit Tippen und mit der Maus. Nicht geprüft: Safari auf einem echten iPad.
+
+
+## Kapitel 3 in fünf Fenstern · Rückgängig · gezeichnete Zeichen (v123)
+
+Anweisung des Autors (29.12.), wörtlich:
+
+> Changes to make
+> - make the later chapters of the tutorial playable (but greyed out) even if previous ones haven’t been completed
+> - Make the intro to the 3rd chapter more graphic, with animations: 1st Window explains that armies are being built in cities and how they move (with an animated graphic example). 2nd Window shows army vs army combat (with a graphic example and showing the power in between. 3rd window shows army vs city combat, animated and explained. 4th window shows defender adding defense via armies, animated. 5th window shows attacker adding more power/armies and take the city (with two losses of population). For these windows, don’t use a full subtext for the whole window, but rather a kind of speech bubble at each step of the window, breaking the windows into sensible sub-steps with miminal texts.
+> - Create an undo button in the tutorial only, next to the “world population” slider. (Only a return arrow, no text). First usage gives a popup that explains it’s tutorial only.
+> - Make the power icon (top right) also clickable, opening the power menu
+> - Please remove the icons everywhere and replace them with the research/food/coins from the “found city” overview.
+> - please let the research screen top left read “X total research” instead of “X (research icon)”
+
+Ohne Rückfrage umgesetzt; was die Anweisung offenließ, steht unter „Ausgelegt“.
+
+### Kapitel
+
+Alle vier sind immer spielbar. Ausgegraut (Klasse `grau`) ist eines, bis das vorige gewonnen ist – dieselbe Bedingung, nach
+der es bis v122 gesperrt war (`lehrDran`, vorher `lehrFrei`). **Ausgelegt:** Dasselbe gilt für „Weiter · Kapitel …“ am
+Spielende nach einer Niederlage.
+
+### Kapitel 3: fünf Fenster in 16 Schritten
+
+Statt des einen Popups mit zwei stehenden Bildern und fünf Absätzen. Jeder Schritt ist eine Sprechblase, deren Spitze an der
+Stadt, der Armee oder den Werten sitzt, um die es geht, und darunter die Animation auf einem Stück Karte.
+
+| Fenster | Sprechblase | Zu sehen |
+|---|---|---|
+| 1 Bauen und ziehen | Armeen baust du in deinen Städten. | die Armee springt aus der Stadt, −5 Münzen |
+| | Jede Armee zieht bis zu 3 Felder je Zug. | die erreichbaren Felder hell, die Armee zieht, 1 · 2 · 3 |
+| | Bevor dein Zug endet, muss jede Armee die Stadt verlassen. | eine zweite Armee zieht hinaus |
+| 2 Armee gegen Armee | Flankiere eine gegnerische Armee: zwei deiner Armeen auf gegenüberliegenden Seiten. | zwei Armeen ziehen von beiden Seiten heran |
+| | Am Ende deines Zugs kämpfen sie, Macht gegen Macht: 4 gegen 2. | dazwischen ⚔️ 4 > 🛡️ 2 |
+| | Deine ist größer – ihre Armee ist zerstört. | sie vergeht |
+| 3 Armee gegen Stadt | Eine Armee neben einer gegnerischen Stadt greift sie an. | die Armee zieht heran, das Kampffeld wird golden |
+| | Am Ende deines Zugs zählt deine Macht gegen die Bevölkerung: 4 gegen 3. | die 4 fliegt aus der Armee, die 3 aus der Stadt in den Vergleich |
+| | Deine ist größer: Die Stadt ist belagert. Gewinnst du im nächsten Zug wieder, gehört sie dir. | die Plakette der Belagerung |
+| 4 Der Verteidiger | Der Verteidiger zieht eine Armee neben die Stadt. | sie kommt aus seiner Hauptstadt |
+| | Ihre Macht kommt zur Verteidigung dazu: 3 + 2 = 5. | +2 fliegt in den Wert, 3 wird 5 |
+| | 4 reicht nicht gegen 5: Die Belagerung ist gebrochen. | ⚔️ 4 ≤ 🛡️ 5, die Plakette fällt ab |
+| 5 Der Angreifer | Eine zweite Armee verdoppelt deinen Angriff: 2 × 4 = 8. | die Armee zieht heran, zwei Vieren fliegen in den Wert |
+| | Mehr Macht zählt für jede Armee: 2 × 5 = 10. | je Armee +1, 8 wird 10 |
+| | Zwei Siege in Folge: Die Stadt gehört dir – mit 2 Bevölkerung weniger. | Plakette, dann wechselt die Stadt die Farbe, 3 wird 1, −2 |
+| | Eroberst du die gegnerische Hauptstadt, gewinnst du. Sie verteidigt doppelt. | die Hauptstadt wird golden |
+
+Gezeichnet ist die Karte des Spiels (`drawMap`) mit einem kleinen Spielstand, in den Farben der beiden Reiche der Partie; Felder,
+Werte und Plakette sehen aus wie beim Nachspielen eines Kampfs, damit man sie im Spiel wiedererkennt. **Zahlen und Ausgang
+rechnet die Regelmaschine** (`combatPhase`): Von Hand stehen nur die Macht (4 und 2), die Bevölkerung (3) und die Aufstellung da.
+
+**Ausgelegt:**
+
+* Man blättert selbst weiter – „Weiter“ oder ein Tipp auf das Bild –, statt dass die Schritte nach Zeit wechseln; ‹ geht zurück.
+  Das Bild läuft, steht 2,2 s und beginnt von vorn. Bei „Animationen: Keine“ und reduzierter Bewegung steht gleich das Ende.
+* **✕ überspringt den Rest.** 16 Schritte ohne Ausweg wären beim zweiten Versuch lästig.
+* **Der letzte Schritt** (Hauptstadt) stand nicht in der Anweisung. Das alte Popup nannte den Militärsieg, und in Kapitel 3 ist er der
+  einzige; ohne den Schritt sagte nichts mehr, wie man gewinnt. Dass die Hauptstadt doppelt verteidigt, stand auch schon dort.
+* **Fort ist** der Satz „Der Technologiebogen hat jetzt ein drittes Feld: Militär“.
+* Das Fenster hat keinen Titel; unten zeigen Striche, in welchem der fünf und in welchem Schritt man ist.
+
+**Eine Schwäche:** Die Fenster kommen bei jeder neuen Partie von Kapitel 3 wieder, wie bis v122 das Popup – nur sind es jetzt 16
+Schritte (UEBERGABE.md, Punkt 97).
+
+### Rückgängig
+
+Der Pfeil steht links neben dem Kästchen mit der Bevölkerung und dem Balken – „next to the ‚world population‘ slider“ –, nur im
+Ersten Spiel, nicht auf dem Analysebrett. Kein Text; für Vorleseprogramme heißt er „Rückgängig“. Beim allerersten Tipp auf dem Gerät kommt
+das Popup „Rückgängig machen geht nur im Tutorial.“ (englisch „You can only undo in the tutorial.“); mit OK geschieht es dann.
+
+**Ausgelegt:**
+
+* Jeder Tipp nimmt **eine** eigene Aktion zurück, bis zum Beginn der Partie; gemerkt sind die letzten 150. Auch **Zug beenden**
+  zählt als eine – samt dem Zug der KI danach –, und so lässt sich auch ein verlorenes Ende zurücknehmen.
+* Der Zufall steckt im Spielstand (`S.seed`): Wer danach dasselbe tut, bekommt dieselben Würfel. Neu würfeln lässt sich so nichts.
+* Das offene Blatt zeigt gleich den alten Stand. Gezeigte Erklärungen kommen nicht noch einmal.
+* **Nach einem Neuladen der App ist der Vorrat leer**, die Partie selbst geht weiter.
+
+Gemerkt ist der ganze Spielstand als Text. Gemessen in Kapitel 3 bis Runde 9: 38 Stände, zusammen 769 KB, merken 0,1 ms, zurücknehmen
+3 ms (Chromium auf dem Testrechner).
+
+### Zeichen für Wissenschaft, Nahrung und Münzen
+
+Überall Glühbirne, Weizenbündel und Münze aus dem Gründungsmodus statt 🔬 🌾 🪙: Kopfzeile, Preise, Technologiebogen, Welt, Nahrung,
+Fähigkeiten, Regeln, Legen, Draft und die Animationen der Technologien. **Ausgelegt:** Auf der Karte steht die Zahl *im* Zeichen,
+sonst weiter daneben – bei 11 bis 21 Pixeln Größe wäre sie darin nicht zu lesen. Leer bekommen Birne und Münze ein Glanzlicht, die
+Münze dazu einen Rand; ohne ihn war sie ein brauner Punkt. Bevölkerung 👥, Macht ⚔ und Verteidigung 🛡 bleiben: Der Gründungsmodus hat
+dafür kein Zeichen. In zwei Sätzen steht jetzt das Wort: „Erst die Bevölkerung versorgen: 3 Nahrung fehlen.“ und der Titel unten.
+
+### Kopfzeile und Titel des Bogens
+
+* Die **Macht** oben rechts öffnet ihr Blatt, wann immer „Macht“ in der Leiste es tut – wie seit v122 die Wissenschaft.
+* Der Titel heißt englisch „6 total research“ (Wortlaut des Autors), **ausgelegt** auf Deutsch „6 Wissenschaft insgesamt“ (nach
+  Einzahl und Mehrzahl unverändert, auch bei 1). Gezählt ist wie zuvor, was sich ausgeben lässt, mit den Münzen, die einspringen.
+* In vier englischen Sätzen des Tutorials stand „defense“, überall sonst „defence“ – jetzt überall „defence“.
+
+### Abgesichert (v123)
+
+`smoke.js` (203 → 209 Schritte): je Schritt der fünf Fenster, was am Ende zu sehen ist (Armeen, Städte, Werte, Plakette, Gold), die
+Länge der Texte, blättern, zurück, überspringen, Doppeltipp, der Lauf Bild für Bild; „Rückgängig“ in allen vier Kapiteln über bis zu sieben
+Runden – jeder Stand genau der von damals, dasselbe noch einmal mit demselben Ergebnis samt Zug der KI, die Aufzeichnung fürs
+Analysebrett –, mit zehn Startwerten; kein Emoji der drei Arten mehr in 32 Dateien; die Macht oben rechts. `test.js` (2159 → 2160): der
+Haken vor den Aktionen. 47 absichtlich kaputte Fassungen: 46 fielen gleich auf, eine – das Nahrungsblatt nach „Rückgängig“, wenn es
+schon zu war – erst, nachdem der Test ergänzt war.
+
+Gegenprobe gegen v122 (`tools_gegenprobe.js`): alle 40 Partien gleich bis auf jede Protokollzeile. Von 128 Ansichten unterscheiden sich 74;
+rechnet man Zeichen, Titel, die Knöpfe der Kopfzeile, die Kapitelseite und die Versionsnummer heraus, bleibt keine.
+
+Angesehen im Browser (Chromium): alle 16 Schritte in beiden Sprachen und in mehreren Augenblicken, auf iPad quer und hoch, Telefon quer und
+hoch, iPhone SE und 1080p; Kapitel 3 mit echten Tippen durchgespielt bis nach dem ersten Zug der KI und zurück. Dabei gefunden, was jsdom nicht
+zeigt: Die erste Sprechblase maß sich, bevor sie zu sehen war, und war einen Pixel breit. Nicht geprüft: Safari auf einem echten iPad.
+
+
+## Bogen unter der Kopfzeile · Belagerung richtiggestellt · Fenster für Kapitel 1 und 2 · offene Ansprüche (v124)
+
+Anweisung des Autors (29.12.), wörtlich:
+
+> Just some more small changes:
+> - please make the research screen not overlay the top bar anymore, so scores/resources are still visible when it’s open.
+> - please change the military tutorial to not say “siege is broken” when the defender adds defense. It’s only broken, if on the next attacking turn the offense isn’t higher than the defense. Make clear that all armies attack automatically at their respective turn end, and only the successful attacks matter for conquering. Also mention that the conquered city loses two pop because of plundering and that a city can get razed if it’s too small.
+> - make tutorial chapter one and two also have these kind of intro animations insted of the text-heavy one.
+> - make colonialism unclaimed tiles a trigger for the “end turn prevention”.
+
+Ohne Rückfrage umgesetzt; was die Anweisung offenließ, steht unter „Ausgelegt“.
+
+### Technologiebogen unter der Kopfzeile
+
+Der Bogen einer laufenden Partie beginnt unter der Kopfzeile (Klasse `unter`, Höhe aus `--hud-h`). Bevölkerung, Vorrat und Macht
+stehen ungedimmt darüber und ändern sich gleich mit, wenn man forscht. **Ausgelegt:**
+
+* Die Knöpfe dort gehen weiter: Die **Wissenschaft** schließt den offenen Bogen auch wieder; **Macht** und **Nahrung** schließen ihn und
+  öffnen ihr Blatt, das sonst darunter läge; **Welt** und **Menü** kommen an seine Stelle. „Rückgängig“ im Tutorial nimmt eine Technologie
+  zurück, ohne dass der Bogen zugeht.
+* Auch auf dem Analysebrett. In Legephase und Fähigkeitswahl bleibt er, wie er ist – dort gibt es keine Kopfzeile mit Vorrat.
+* Die Vorschau einer Technologie bleibt ebenfalls darunter, solange die Höhe reicht.
+* Der Preis: Der Bogen verliert die Höhe der Kopfzeile. Auf dem iPad sind 708 statt 728 Pixel davon auf einmal zu sehen (−3 %), auf
+  einem Telefon quer 290 statt 320 (−9 %) – dort ist dafür seine Titelzeile flacher.
+
+### Kapitel 3: die Belagerung
+
+Das vierte Fenster sagte, sobald der Verteidiger seine Armee dazustellte, „4 reicht nicht gegen 5: Die Belagerung ist gebrochen“ – ein
+Vorgriff auf einen Angriff, den es noch gar nicht gab. Die Regel (`combatPhase`) war immer richtig: Über die Belagerung entscheidet
+erst das Ende des nächsten eigenen Zugs. Jetzt steht die Plakette vom ersten Erfolg bis zur Eroberung ohne Unterbrechung, und die
+Geschichte ist eine einzige Belagerung statt zweier. Neu sind auch der Knopf „Zug beenden“, der angetippt wird, bevor gekämpft wird, und
+zwei Schritte nach der Eroberung:
+
+| Fenster | Sprechblase | Zu sehen |
+|---|---|---|
+| 2 Armee gegen Armee | Endet ein Zug, greifen alle Armeen dieses Reichs von selbst an – hier mit Macht 4 gegen 2. | „Zug beenden“ wird angetippt, dann ⚔️ 4 > 🛡️ 2 |
+| 3 Armee gegen Stadt | Eine Armee neben einer gegnerischen Stadt greift am Ende deines Zugs die Stadt an. | sie zieht heran, „Zug beenden“, das Kampffeld wird golden |
+| | Deine Macht zählt gegen ihre Bevölkerung: 4 gegen 3. | die Zahlen fliegen in den Vergleich |
+| | Erfolg: Die Stadt ist belagert. Es zählen nur erfolgreiche Angriffe – zwei in Folge erobern sie. | die Plakette der Belagerung |
+| 4 Der Verteidiger | Dann stellt der Gegner in seinem Zug eine Armee neben die Stadt. | sie kommt aus seiner Hauptstadt, die Plakette bleibt |
+| | Ihre Macht kommt zur Verteidigung dazu: 3 + 2 = 5. | 3 wird 5 |
+| | Die Belagerung bleibt. Gebrochen ist sie erst, wenn dein nächster Angriff nicht höher als 5 ist. | die Plakette pulst, darunter ⚔️ ? > 🛡️ 5 |
+| 5 Der Angreifer | Eine zweite Armee verdoppelt deinen Angriff · Mehr Macht zählt für jede Armee | wie in v123, mit der Plakette |
+| | Dein Zug endet: der zweite erfolgreiche Angriff in Folge. Die Stadt gehört dir! | „Zug beenden“, 10 > 5, die Stadt wechselt die Farbe |
+| | Sie wird geplündert und verliert dabei 2 Bevölkerung. | 3 wird 1, −2 |
+| | Eine Stadt mit höchstens 2 Bevölkerung wird dabei zerstört. | dieselbe Stadt mit 2: sie vergeht samt ihrem Gebiet |
+| | Eroberst du die gegnerische Hauptstadt, gewinnst du. Sie verteidigt doppelt. | wie in v123 |
+
+18 statt 16 Schritte. **Ausgelegt:** „a city can get razed“ heißt auf Deutsch „zerstört“, wie im Protokoll und im Nachspiel; die Zahl
+ist der Verlust beim Erobern (`CONQUEST_LOSS`). Belagert man in seinem nächsten Zug gar nicht mehr (keine Armee daneben), ist die
+Belagerung nach der Regel ebenfalls vorbei – das steht nicht dabei.
+
+### Kapitel 1 und 2: Fenster statt Text
+
+Kapitel 1 beginnt mit fünf Fenstern in 12 Schritten, Kapitel 2 mit vier in 7. Gezeichnet wie Kapitel 3 auf Stücken der Spielkarte, dazu
+Stücke von Kopfzeile, Leiste und Technologiebogen, in denselben Farben und mit denselben Wörtern wie im Spiel.
+
+| Kapitel 1 | Sprechblase | Zu sehen |
+|---|---|---|
+| 1 Dein Reich | Du bist das Oberhaupt von … und führst dein Volk von der Steinzeit bis zur Singularität. | dein Zeichen wandert durch die vier Zeitalter bis zum Stern |
+| | Jeden Zug bekommst du, was die sechs Felder um deine Stadt bringen. | die Zeichen fliegen von den Feldern in Wissenschaft, Nahrung, Münzen |
+| 2 Zweite Stadt | „Stadt gründen“ zeigt, was jedes Feld bringt und was eine Stadt dort kostet. | der Knopf wird angetippt, die Karte zeigt den Gründungsmodus |
+| | Die zweite Stadt kostet 1 Nahrung, dann 3, 6, 10 … – und dazu die Schritte ab der Hauptstadt. | der Weg zählt 1 · 2 · 3, darunter 1 + 3 = 4 |
+| | Ab dem nächsten Zug bringt auch sie den Ertrag ihrer sechs Felder. | die Stadt entsteht, −4, ihre Zeichen springen auf |
+| 3 Technologien | Technologien steigern deine Erträge – hier jeden Wald um 1 Wissenschaft. | die Karte Mathematik wird grün, je Wald fliegt eine Glühbirne heraus |
+| | Deine erste Technologie eines Zeitalters öffnet das nächste – in ihrer Spalte. | im Bogen drehen sich die Karten des Mittelalters um, nur links |
+| | Ein Würfel entscheidet, was dort verfügbar ist: etwa die Hälfte, mindestens eine. | je Karte ein Würfel: 5, 2, 4 – ab 4 verfügbar |
+| 4 Zugende | Fehlt Nahrung oder Wissenschaft, springen Münzen ein: 2 für 1. | vier Plätze für 4 Nahrung: 2 aus dem Vorrat, 2 × 2 Münzen; der Knopf zeigt den Preis wie im Spiel |
+| | Was am Ende deines Zugs übrig ist, verfällt. Der nächste bringt neues Einkommen. | „Zug beenden“, der Rest fällt ab, neue Zeichen kommen |
+| 5 Der Sieg | Je eine Technologie der Moderne pro Spalte, dann die Singularität: Du gewinnst! | beide Spalten werden Zeitalter für Zeitalter grün, dann die Singularität |
+| | Gründe als Erstes eine zweite Stadt. | die Leiste, „Stadt gründen“ wird angetippt |
+
+| Kapitel 2 | Sprechblase | Zu sehen |
+|---|---|---|
+| 1 Wachsen | Deine Städte können jetzt wachsen: jede einmal je Zug um 1 Bevölkerung. | beide Städte +1, „Zug beenden“, wieder +1 |
+| | Jede Bevölkerung bringt 1 Wissenschaft und 1 Münze, isst aber 1 Nahrung. | Birne und Münze fliegen aus der Stadt, das Weizenbündel in sie hinein |
+| 2 Preis und Grenze | Wachsen kostet je Bevölkerung, die schon da ist, 1 Nahrung und 1 Münze. | 1 → 2 → 3 → 4 mit den Preisen dazwischen |
+| | Fiele dein Nahrungseinkommen unter 0, wächst keine Stadt mehr. | +2, +1, 0 – dann ist der Knopf grau, mit dem Grund wie im Spiel |
+| 3 Wirtschaftssieg | Du gewinnst mit mehr als 4/5 der Weltbevölkerung. | 8/10 reicht noch nicht, 10/12 schon: der Balken geht über den Strich |
+| | Gezählt wird am Rundenende – nach dem Zug deines Gegners. | dein Zug endet, er wächst, 10/13: der Balken fällt zurück, ✕ |
+| 4 Technologien | Unter „Forschen“ warten neue Technologien – probiere sie aus. | im Bogen springen Philosophie, Rad und Keramik auf |
+
+**Ausgelegt:**
+
+* **Alle Popups mit Text in Kapitel 1 und 2 sind fort**, nicht nur das erste – auch die fünf, die in Kapitel 1 nach und nach kamen
+  (beim ersten Gründen, beim ersten Bogen, beim ersten Preis in Münzen, wenn nichts mehr bezahlbar war, nach dem ersten Zug), und das
+  zum Wachsen in Kapitel 2. Was sie sagten, zeigen die Fenster; beides zusammen wäre doppelt. Geblieben sind die Popups neuer
+  Technologien ab Kapitel 2 und die übrigen von Kapitel 3 und 4.
+* **Nicht mehr gesagt** wird, dass für dasselbe Gelände nur die beste Technologie zählt (die Karten nennen den ganzen Ertrag, die Vorschau
+  „statt“), was blasse und durchgestrichene Karten bedeuten und was ein roter Preis heißt – das ist zu sehen.
+* Von Hand steht nur die Aufstellung da: eine Karte, die Orte der Städte, der Vorrat von 2 Nahrung und 5 Münzen, die Würfe 5, 2, 4 und die
+  Bevölkerungen im Wirtschaftssieg. Erträge, Preise, Wachstum, Nahrungsgrenze, Schwelle und Singularität kommen aus den Regeln.
+* Die Fenster kommen wie in Kapitel 3 bei jeder neuen Partie; ✕ überspringt sie (UEBERGABE.md, Punkt 97).
+
+**Eine Schwäche:** Die alten Popups kamen in dem Augenblick, in dem man etwas zum ersten Mal tat. Jetzt steht in Kapitel 1 alles am Anfang –
+wer die Fenster mit ✕ überspringt oder etwas vergisst, bekommt es später nicht noch einmal gezeigt, außer mit einer neuen Partie. Die
+Regeln (☰) ersetzen das nur zum Teil: Umtausch, verfallender Vorrat, Nahrungsgrenze und Sieg stehen dort, der Preis einer Stadt, die Leiter
+der Zeitalter mit ihrem Würfel und der Preis des Wachsens nicht (UEBERGABE.md, Punkt 98).
+
+### Offene Ansprüche auf Felder am Zugende
+
+„Zug beenden?“ fragt jetzt auch, wenn noch ein Anspruch auf ein Feld offen ist („Noch möglich: Feld beanspruchen.“). In v109 hatte
+der Autor Felder ausgenommen – zusammen mit Straßen und Kopien, damit nicht jede Runde gefragt wird. **Ausgelegt:**
+
+* Auch für **Venedig**, das ohne Kolonialismus beansprucht; es ist dieselbe Aktion.
+* Nur solange es ein Feld gibt, das man beanspruchen kann. Unter einer Armee bietet das Blatt es nicht an, also zählt es dort nicht.
+* Die Zahl an „Fähigkeiten“ zählt es weiter nicht: Beansprucht wird auf der Karte, nicht in diesem Blatt.
+* Gefragt wird wie bisher höchstens einmal je Zug.
+
+### Umsetzung
+
+`js/engine.js`: `claimSiteError` und `reichsFelder` aus `claimTile` herausgelöst, `claimPossible`, `unspent(…).frei` mit `'felder'`.
+`js/ui/sheets.js`: `bogenFenster` setzt `unter`, `bogenOffen`; Knöpfe der Kopfzeile in `js/ui/boot.js`. `js/ui/lehrfenster.js` ist jetzt nur noch
+der Ablauf der Fenster und ihr Werkzeug, `js/ui/lehrkapitel.js` (neu) enthält die Schritte der drei Kapitel (`lehrFenster1` bis
+`lehrFenster3`). `js/ui/map.js` gibt dafür zwei Stücke her, die es vorher nur im Ganzen zeichnete: `yieldPlaces` (die Zeichen eines Felds)
+und `foundPrice` (der Preis im Stadtumriss). Entfallen: `lehrGruenden1`, `lehrForschung1`, `lehrMuenzen1`, `lehrZugende1`, `lehrWeiter1`,
+`lehrWachstum2`, `lehrMuenzenGesehen`, `lehrNichtsMehr`.
+
+### Abgesichert (v124)
+
+`smoke.js` (209 → 214 Schritte): jeder der 37 Schritte in den drei Kapiteln – was am Ende zu sehen ist (Städte, Erträge, Preise, Karten,
+Würfel, Balken, Knöpfe, Werte, Plakette), die Erträge aus dem Gelände nachgerechnet statt aus den Fenstern gelesen, die Länge der Texte,
+blättern, zurück, überspringen; dass die Plakette einer Belagerung vom ersten Erfolg bis zur Eroberung nie fehlt und nie doppelt
+dasteht; dass vor jedem Kampf „Zug beenden“ angetippt wird; der Bogen unter der Kopfzeile und jeder Knopf dort; „Rückgängig“ bei offenem
+Bogen; die Frage nach offenen Ansprüchen. Mit 13 Startwerten grün. `test.js` (2160 → 2174): `claimPossible` und `unspent` mit und ohne
+Kolonialismus, für Venedig, ohne herrenloses Feld, mit einer Armee auf dem letzten. 76 absichtlich kaputte Fassungen: alle fielen auf.
+
+Gegenprobe gegen v123 (`tools_gegenprobe.js`): alle 40 Partien gleich bis auf jede Protokollzeile, alle 128 Ansichten gleich.
+
+Angesehen im Browser (Chromium): alle Schritte in beiden Sprachen und in mehreren Augenblicken, mit echten Tippen durchgeblättert auf iPad
+quer und hoch, iPhone hoch, iPhone SE quer und 1080p; Kapitel 1 danach bis in Runde 2 gespielt – es kommt kein weiteres Popup. Der Bogen
+und die Knöpfe darüber auf sechs Bildschirmen. Nicht geprüft: Safari auf einem echten iPad.
