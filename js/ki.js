@@ -582,7 +582,7 @@ function kiTechBonus(S, pi, k, K, y) {
   const p = S.players[pi];
   const cities = citiesOf(S, pi).length;
   const H = K.H, t = TECH_BY_KEY[k];
-  // Macht billiger: 2 und je Münze Ersparnis 1 (4 🪙: 3, 3 🪙: 4); haltbarer: mehr wert, je mehr man hat
+  // Macht billiger: 2 und je Münze Ersparnis 1 (4 Münzen: 3, 3 Münzen: 4); haltbarer: mehr wert, je mehr man hat
   if (t && t.machtPreis) return 2 + POWER_PRICE - t.machtPreis;
   if (t && t.machtVerlust) return 1 + 0.25 * p.power;
   switch (k) {

@@ -106,7 +106,7 @@ const TILE_SHAPES = {
      und unten ergäbe 21 Zeilen. Bis v110 (hex6) saßen die Spieler auf zwei gegenüberliegenden der
      sechs, das Paar wurde gelost. */
   2: {
-    key: 'tri8', name: 'Plättchenkarte (8 Dreiecke)',
+    key: 'tri8', name: 'Plättchenkarte',        // 8 Dreiecke
     slots: [
       SL('A', -5, -1, 2), SL('B', -1, 4, 1), SL('B', 0, -2, 6),
       SL('A', 0, 0, -4), SL('A', 1, -6, 1), SL('B', 5, -1, 0),
@@ -116,7 +116,7 @@ const TILE_SHAPES = {
     seatSets: [[6, 7]],
   },
   3: {
-    key: 'tri9', name: 'Plättchenkarte (9 Dreiecke)',
+    key: 'tri9', name: 'Plättchenkarte',        // 9 Dreiecke
     slots: [
       SL('A', -5, -1, 2), SL('B', -1, 4, 1), SL('B', 0, -2, 6),
       SL('A', 0, 0, -4), SL('A', 1, -6, 1), SL('B', 5, -1, 0),
@@ -133,7 +133,7 @@ const TILE_SHAPES = {
      (13). Benachbarte Startdreiecke liegen damit alle 8 Felder auseinander, gegenüberliegende 11 und
      19 (die gespiegelte Wahl gäbe 6 und 9 – Wahl des Autors). Karte 20 × 23, 210 Felder. */
   4: {
-    key: 'tri14', name: 'Plättchenkarte (14 Dreiecke)',
+    key: 'tri14', name: 'Plättchenkarte',       // 14 Dreiecke
     slots: [
       SL('B', 5, -2, 1), SL('A', 6, -7, -3), SL('B', 11, -8, 1), SL('A', 12, -13, -3), SL('B', 17, -14, 1),
       SL('A', 0, -6, 2), SL('B', 5, -7, 6), SL('A', 6, -12, 2), SL('B', 11, -13, 6), SL('A', 12, -18, 2),

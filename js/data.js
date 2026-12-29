@@ -2,7 +2,7 @@
 // Required Notice: Copyright 2026 Thomas Pantle
 /* Version der App. Sie steht im Hauptmenü und muss zur VERSION in sw.js passen –
    ein Test bindet beide aneinander, damit sie nicht auseinanderlaufen. */
-const APP_VERSION = 'v121';
+const APP_VERSION = 'v124';
 
 /* Hochzeivilization – Spieldaten
    Alle Werte aus den Originalregeln (Regelheft + Technologiebogen).
@@ -426,7 +426,7 @@ const USA_ACTION_COINS = 1;        // USA: nach jeder Forschung, Gründung, jede
    Karte (15 × 24, im selben Stil erzeugt); sie ist seit v99 entfernt (Anweisung des Autors).
    Laufende Partien darauf spielen weiter – die Karte steckt im Spielstand. */
 const MAP_ORIGINAL = {
-  name: 'Originalkarte (12 × 18)',
+  name: 'Originalkarte',        // 12 × 18
   rows: [
     'MIMMBBWBGGWWWWWWWM',
     'MMMBBWGGWMMWWWFWWB',
@@ -516,8 +516,8 @@ EVENT_ROWS.forEach((row, r) => row.forEach((e, c) => { e.row = r + 1; e.col = c 
 // Gelände, das ein Ereignis lahmlegt
 const EVENT_TERRAIN = { piraterie: 'M', duerre: 'G', hochwasser: 'F', waldbrand: 'W', lawinen: 'B', blockade: 'I' };
 const EVENT_MODES = [
-  { k: 'hard', n: 'Hart (jede Runde ein Ereignis)' },
-  { k: 'easy', n: 'Leicht (etwa jede zweite Runde)' },
+  { k: 'hard', n: 'Hart' },            // jede Runde ein Ereignis
+  { k: 'easy', n: 'Leicht' },          // etwa jede zweite Runde
 ];
 
 /* ---------------------------------------------------------------- Weltwunder

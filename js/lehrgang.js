@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Required Notice: Copyright 2026 Thomas Pantle
 /* ================================================================== Erstes Spiel (v117, v118)
-   Anweisung des Autors: vier Stufen – in der Oberfläche seit v120 „Kapitel", eines nach dem anderen
-   freigeschaltet (lehrFrei, js/ui/lehrgang.js) –, jede eine eigene Partie 1 gegen 1 gegen die KI auf der
-   Plättchenkarte – von der Seite aus gegen die leichte; du ziehst immer zuerst (Rückfrage beim Autor).
+   Anweisung des Autors: vier Stufen – in der Oberfläche seit v120 „Kapitel" –, jede eine eigene Partie 1 gegen 1
+   gegen die KI auf der Plättchenkarte – von der Seite aus gegen die leichte; du ziehst immer zuerst (Rückfrage beim
+   Autor).
    In v117 als „Alternatives Tutorial" neben dem Ersten Spiel mit drei Wegen, seit v118 ist es das Erste
    Spiel (die Wege und das vereinfachte Spiel sind entfallen):
    1. Forschung und Expansion – ohne Armeen, Macht, Militär- und Spezialfeld, Wachstum, Wirtschafts- und

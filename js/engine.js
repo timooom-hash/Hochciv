@@ -342,10 +342,10 @@ function newGame(cfg) {
   /* Erstes Spiel (v117): die Stufe (LEHR_REGELN, data.js) und welche Erklärungen schon
      gezeigt sind (js/ui/lehrgang.js). Nur dann im Spielstand. */
   if (cfg.lehr) S.lehr = { stufe: cfg.lehr, gesehen: {} };
-  log(S, 'head', 'Neues Spiel — ' + (S.duel ? '1 gegen 1: ' : '') +
+  log(S, 'head', T('Neues Spiel') + ' — ' + (S.duel ? T('1 gegen 1') + ': ' : '') +
     S.players.map(p => civOf(p).n + kindTag(p)).join(', ') +
     ` · ${S.map.name}` +
-    (S.ev ? ` · Ereignisse (${S.ev.mode === 'easy' ? 'leicht' : 'hart'})` : '') + (S.wo ? T(' · Weltwunder') : '') +
+    (S.ev ? ` · ${T('Ereignisse')} (${S.ev.mode === 'easy' ? T('leicht') : T('hart')})` : '') + (S.wo ? T(' · Weltwunder') : '') +
     (S.marathon ? T(' · Marathon') : ''));
   // Marathon: wer welche Fähigkeiten gedraftet hat, steht gleich im Protokoll
   if (S.marathon) S.players.forEach(p => {
@@ -442,7 +442,7 @@ function rollAvailability(S, pi, field, age) {
     p.avail[list[idx - 1].k] = true;
   }
   civTechAfterRoll(p, field, age, S);
-  log(S, 'info', T('%s: verfügbar in %s (%s):', civOf(p).n, felderVon(S)[field], AGES[age]) +
+  log(S, 'info', T('%s: verfügbar in %s (%s):', civOf(p).n, felderVon(S)[field], AGES[age]) + ' ' +
     (list.filter(t => p.avail[t.k]).map(t => t.n).join(', ') || '—'));
 }
 /* CIV_TECH (v107): nach dem Wurf kommt dazu, was der Zivilisation immer verfügbar ist – den
@@ -552,7 +552,7 @@ function doResearch(S, pi, tk) {
   const p = S.players[pi];
   if (evActive(S, pi, 'dunkles_zeitalter')) return T('Dunkles Zeitalter: Diese Runde kann nicht geforscht werden.');
   const tech = tk === 'singularitaet' ? SINGULARITY : TECH_BY_KEY[tk];
-  if (!tech) return 'Unbekannte Technologie.';
+  if (!tech) return T('Unbekannte Technologie.');
   if (tk === 'singularitaet' && !forschungssiegAn(S)) return T('In dieser Partie gibt es keinen Forschungssieg.');   // Erstes Spiel (v120)
   if (!techActive(S, tech)) return T('Diese Technologie gehört zur Weltwunder-Erweiterung.');
   /* v114 behoben: Bis v113 ließ sich eine Technologie, die man schon hatte, noch einmal bezahlen. Die
@@ -597,7 +597,7 @@ function applyTech(S, pi, tech, note, opts) {
 function grantTech(S, pi, tk, quelle, opts) {
   const p = S.players[pi];
   const tech = tk === 'singularitaet' ? SINGULARITY : TECH_BY_KEY[tk];
-  if (!tech) return 'Unbekannte Technologie.';
+  if (!tech) return T('Unbekannte Technologie.');
   if (tk === 'singularitaet' && !forschungssiegAn(S)) return T('In dieser Partie gibt es keinen Forschungssieg.');   // Erstes Spiel (v120)
   if (!techActive(S, tech)) return T('Diese Technologie gehört zur Weltwunder-Erweiterung.');
   if (p.techs[tk]) return T('Schon erforscht.');
@@ -1032,9 +1032,9 @@ const FEED_RATE = { coins: FEED_COIN_RATE, sci: 1 };
 function feedSources(S, pi) {
   const p = S.players[pi], out = [];
   if (has(p, 'massenmedien'))
-    out.push({ kind: 'coins', n: T('Münzen'), n1: T('Münze'), have: p.res.coins, rate: FEED_RATE.coins });
+    out.push({ kind: 'coins', n: T('Münzen'), have: p.res.coins, rate: FEED_RATE.coins });
   if (has(p, 'gentechnik'))
-    out.push({ kind: 'sci', n: T('Wissenschaft'), n1: T('Wissenschaft'), have: p.res.sci, rate: FEED_RATE.sci });
+    out.push({ kind: 'sci', n: T('Wissenschaft'), have: p.res.sci, rate: FEED_RATE.sci });
   return out;
 }
 /* Wie viel Nahrung die Bevölkerung diese Runde isst – als positive Zahl.
@@ -1153,7 +1153,7 @@ function mustFeed(S, pi) {
 }
 // Der Grund, aus dem eine Aktion noch nicht geht – oder null
 function feedFirst(S, pi) {
-  return mustFeed(S, pi) ? T('Erst die Bevölkerung versorgen: %s 🌾 fehlen.', S.players[pi].foodDeficit) : null;
+  return mustFeed(S, pi) ? T('Erst die Bevölkerung versorgen: %s Nahrung fehlen.', S.players[pi].foodDeficit) : null;
 }
 /* Nahrungseinkommen ohne die Wirkungen des laufenden Ereignisses und ohne den
    Taj-Mahal-Rundenbonus – also der Wert, der auch nach dieser Runde noch gilt.
@@ -1350,7 +1350,9 @@ function effectiveRoad(S, r, c) {
 }
 /* Kosten eines Schritts: 1, über Straße ½, über Eisenbahn seit v114 (Anweisung des Autors) 1/10 –
    bis v113 nichts, und auf einem zusammenhängenden Netz kam eine Armee mit übriger Bewegung beliebig
-   weit, auch mit 0 Bewegung. Jetzt bringt ein Bewegungspunkt zehn Felder Eisenbahn. */
+   weit, auch mit 0 Bewegung. Jetzt bringt ein Bewegungspunkt zehn Felder Eisenbahn.
+   Ist weniger übrig, als der Schritt kostet, reicht der Rest trotzdem (v122, Anweisung des Autors) – die
+   Regel steht in der Wegsuche (reachable, js/hex.js) und gilt so für Menschen, KI und Bots. */
 const RAIL_STEP = 0.1;
 function moveCost(S, r1, c1, r2, c2) {
   const lvl = Math.min(effectiveRoad(S, r1, c1), effectiveRoad(S, r2, c2));
@@ -1543,7 +1545,7 @@ function freeGrowthAvailable(S, pi, city) {
 function growBlockReason(S, pi, city) {
   if (city.noGrow === S.round) return T('Sturmflut: Diese Stadt kann diese Runde nicht wachsen.');
   if (growthBlocked(S, pi, city))
-    return T('Nahrungsproduktion würde negativ – Gentechnik oder Massenmedien nötig.');
+    return T('Zu wenig Nahrungseinkommen.');
   return null;
 }
 function canGrow(S, pi, city) {
@@ -1602,7 +1604,7 @@ function growCity(S, pi, city, mode) {
   if (mode === 'paid') {
     const err = canGrowPaid(S, pi, city); if (err) return err;
     const cost = growPrice(S, pi, city);
-    if (!payAll(S, pi, cost)) return 'Zu wenig Mittel.';    // zahlt alles oder nichts
+    if (!payAll(S, pi, cost)) return T('Zu wenig Mittel.');    // zahlt alles oder nichts
     city.pop++; city.grown = (city.grown || 0) + 1;   // freeUsed bleibt: bezahltes Wachstum verbraucht das Gratis-Kontingent nicht
     log(S, 'act', T('%s: %s wächst auf %s (%s Nahrung, %s Münzen).', civOf(S.players[pi]).n, cityName(city), city.pop, cost.food, cost.coins));
     usaBonus(S, pi);
@@ -1610,11 +1612,11 @@ function growCity(S, pi, city, mode) {
   }
   const err = canGrow(S, pi, city); if (err) return err;
   const c = growCost(S, pi, city);
-  if (!payAll(S, pi, c)) return 'Zu wenig Mittel.';
+  if (!payAll(S, pi, c)) return T('Zu wenig Mittel.');
   city.pop++; city.grown = (city.grown || 0) + 1;
   if (c.free) city.freeUsed = (city.freeUsed || 0) + 1;
-  log(S, 'act', T('%s: %s wächst auf %s', civOf(S.players[pi]).n, cityName(city), city.pop) +
-    (c.free ? ' (kostenlos).' : T('(%s Nahrung, %s Münzen).', c.food, c.coins)));
+  log(S, 'act', c.free ? T('%s: %s wächst kostenlos auf %s.', civOf(S.players[pi]).n, cityName(city), city.pop)
+    : T('%s: %s wächst auf %s (%s Nahrung, %s Münzen).', civOf(S.players[pi]).n, cityName(city), city.pop, c.food, c.coins));
   usaBonus(S, pi);
   return null;
 }
@@ -2084,16 +2086,28 @@ function claimsLeft(S, pi) {
   if (!max) return 0;
   return max - (p.claimRound === S.round ? p.claimCount || 0 : 0);
 }
-function claimTile(S, pi, r, c) {
-  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
-  const p = S.players[pi];
-  if (!claimMax(S, pi)) return T('Kolonialismus nicht erforscht.');
+// Ist das Feld herrenlos – oder warum nicht? `gebiet`: die Felder aller Reiche (reichsFelder), je Karte einmal gerechnet
+const reichsFelder = S => new Set(S.players.flatMap((_, i) => [...controlledTiles(S, i)]));
+function claimSiteError(S, r, c, gebiet) {
   // X ist kein Feld – beansprucht würde es über S.bought doch wieder zum Gebiet (v73)
   const t = terrainAt(S, r, c);
   if (!t || isOff(t)) return T('Kein Feld.');
   if (cityAt(S, r, c)) return T('Dort steht eine Stadt.');
-  if (S.players.some((_, i) => controlledTiles(S, i).has(key(r, c))))
-    return T('Nur herrenlose Felder können beansprucht werden.');
+  if (gebiet.has(key(r, c))) return T('Nur herrenlose Felder können beansprucht werden.');
+  return null;
+}
+/* Kann dieses Reich in dieser Runde noch ein Feld beanspruchen (v124, die Frage am Zugende)? Unter einer Armee
+   bietet das Blatt es nicht an, also zählt das Feld hier nicht. */
+function claimPossible(S, pi) {
+  if (claimsLeft(S, pi) <= 0) return false;
+  const gebiet = reichsFelder(S);
+  return S.map.rows.some((row, r) => [...row].some((_, c) => !claimSiteError(S, r, c, gebiet) && !armyAt(S, r, c)));
+}
+function claimTile(S, pi, r, c) {
+  const hunger = feedFirst(S, pi); if (hunger) return hunger;            // erst versorgen (v120)
+  const p = S.players[pi];
+  if (!claimMax(S, pi)) return T('Kolonialismus nicht erforscht.');
+  const err = claimSiteError(S, r, c, reichsFelder(S)); if (err) return err;
   if (claimsLeft(S, pi) <= 0) return T('Diese Runde schon %s Felder beansprucht.', claimMax(S, pi));
   if (p.claimRound !== S.round) { p.claimRound = S.round; p.claimCount = 0; }
   p.claimCount++;
@@ -2620,16 +2634,16 @@ function resolveClaims(S) {
   S.over = {
     winner: winners[0].pi, winners: winners.map(x => x.pi),
     how: scored.length > 1
-      ? `${winners[0].how} · Punktvergleich am Rundenende: ${punkte}` +
+      ? T('%s · Punktvergleich am Rundenende: %s', winners[0].how, punkte) +
         (menschRegel ? T(' · Mensch vor Bot') : '')
       : winners[0].how,
     score: scored, shared: winners.length > 1, tiebreak: menschRegel ? 'mensch' : null,
     round: S.round,
   };
   log(S, 'head', scored.length > 1
-    ? `Rundenende: ${namen} gewinnt nach Punkten (${punkte})` +
+    ? T('Rundenende: %s gewinnt nach Punkten (%s)', namen, punkte) +
       (menschRegel ? T(' – bei mehreren Ansprüchen geht der Sieg an den Menschen.') : '.')
-    : `Rundenende: ${namen} gewinnt. ${winners[0].how}`);
+    : T('Rundenende: %s gewinnt. %s', namen, winners[0].how));
   return true;
 }
 /* Was das Zugende hart verhindert – im Gegensatz zu pendingWarnings, das nur erinnert.
@@ -2664,10 +2678,11 @@ function pendingWarnings(S, pi) {
 /* Was am Zugende ungenutzt bliebe (v109, Anweisung des Autors: dann einmal nachfragen). Der Vorrat
    verfällt – beginTurn ersetzt ihn durch das Einkommen –, also zählt, was er jetzt noch kaufen
    kann, je über dieselbe Prüfung wie die Aktion: forschen, Macht, Wachstum, Armee, Stadt,
-   Weltwunder (`kaufbar`). Dazu die kostenlosen Aktionen (`frei`, freeActions). Armeen mit
-   Bewegung zählen nicht: Stehenbleiben ist oft der Zug (Belagerung, Wache), und die Karte zeigt
-   sie schon mit einem Punkt. Straßen, Kopien und Felder bleiben außen vor – Kleinkram, der jede
-   Runde fragen ließe. */
+   Weltwunder (`kaufbar`). Dazu die kostenlosen Aktionen (`frei`, freeActions) und seit v124 (Anweisung
+   des Autors) offene Ansprüche auf Felder – Kolonialismus, Venedig (claimPossible); an „Fähigkeiten"
+   zählen die weiter nicht, beansprucht wird auf der Karte. Armeen mit Bewegung zählen nicht:
+   Stehenbleiben ist oft der Zug (Belagerung, Wache), und die Karte zeigt sie schon mit einem Punkt.
+   Straßen und bezahlte Kopien bleiben außen vor – Kleinkram, der jede Runde fragen ließe. */
 function unspent(S, pi) {
   const staedte = citiesOf(S, pi), kaufbar = [];
   const muenzen = n => affordAll(S, pi, { coins: n }, payOpts(S, pi));
@@ -2679,7 +2694,7 @@ function unspent(S, pi) {
   if (militaerAn(S) && staedte.some(c => !armyAt(S, c.r, c.c)) && muenzen(armyCost(S, pi))) kaufbar.push('armee');
   if (foundPossible(S, pi)) kaufbar.push('stadt');
   if (woOn(S) && staedte.some(c => availableWonders(S).some(w => !canBuildWonder(S, pi, c, w.k)))) kaufbar.push('wunder');
-  return { kaufbar, frei: freeActions(S, pi) };
+  return { kaufbar, frei: freeActions(S, pi).concat(claimPossible(S, pi) ? ['felder'] : []) };
 }
 // Gibt es ein Feld, auf dem diese Runde gegründet werden kann? (canFound, Wege einmal berechnet)
 function foundPossible(S, pi) {

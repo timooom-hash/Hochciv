@@ -38,10 +38,10 @@ function botTurn(S, pi) {
 
   // 1 Bevölkerungswachstum
   for (const city of citiesOf(S, pi))
-    if (botTry(S, p, 'Wachstum')) { city.pop++; log(S, 'act', T('%s: %s wächst auf %s.', civOf(p).n, cityName(city), city.pop)); }
+    if (botTry(S, p, T('Wachstum'))) { city.pop++; log(S, 'act', T('%s: %s wächst auf %s.', civOf(p).n, cityName(city), city.pop)); }
 
   // 2 Siedeln
-  if (capital && botTry(S, p, 'Siedeln')) botSettle(S, pi, capital);
+  if (capital && botTry(S, p, T('Siedeln'))) botSettle(S, pi, capital);
 
   // 2b Weltwunder (nur mit Erweiterung): Probe, dann ein zufälliges baubares Wunder.
   botWonderStep(S, pi);
@@ -66,12 +66,12 @@ function botTurn(S, pi) {
     const usedFields = [];
     for (let i = 0; i < 2; i++) {
       if (S.over) break;
-      if (!botTry(S, p, 'Forschen ' + (i + 1))) continue;
+      if (!botTry(S, p, T('Forschen') + ' ' + (i + 1))) continue;
       const f = botResearch(S, pi, usedFields);
       if (f != null) usedFields.push(f);
     }
   } else {
-    if (botTry(S, p, 'Forschen')) botResearch(S, pi);
+    if (botTry(S, p, T('Forschen'))) botResearch(S, pi);
   }
 
   // Schritt 6 (Kampf) und 7 (Sieg) laufen in finishTurn – für alle gleich.
@@ -136,11 +136,11 @@ function botSettle(S, pi, capital) {
     log(S, 'info', T('%s: Siedler zieht auf %s/%s (nächstes siedelbares Feld).', civOf(p).n, r, c));
     return true;
   };
-  if (!goToNearest()) { log(S, 'info', `${civOf(p).n}: Siedler findet keinen Platz.`); return; }
+  if (!goToNearest()) { log(S, 'info', T('%s: Siedler findet keinen Platz.', civOf(p).n)); return; }
   for (let step = 0; step < 40; step++) {
     // Schritt 5: auf siedelbarem Feld würfeln, bei 3+ siedeln
     if (settleable(S, pi, r, c)) {
-      if (d6(S, 'Siedeln? (3+)') >= 3) {
+      if (d6(S, T('Siedeln') + '? (3+)') >= 3) {
         const pop = isAbil(p, 'siedler') ? 2 : 1;
         const stadt = { id: S.nextId++, owner: pi, r, c, pop, cap: false, grown: 0, born: S.round, nm: nextCityName(S, pi) };
         S.cities.push(stadt);
@@ -149,7 +149,7 @@ function botSettle(S, pi, capital) {
       }
     }
     // Schritt 6: ein Feld in ausgewürfelter Richtung
-    const dir = d6(S, 'Richtung ' + DIR_NAMES.map((n, i) => (i + 1) + '=' + n[0] + n[1].toLowerCase()).join(' ')) - 1;
+    const dir = d6(S, T('Richtung 1=O 2=SO 3=SW 4=W 5=NW 6=NO')) - 1;
     const [nr, nc] = neighbor(r, c, dir);
     const own = cityAt(S, nr, nc);
     if (own && own.owner === pi) {                       // Schritt 4: eigene Stadt → von vorn
@@ -160,7 +160,7 @@ function botSettle(S, pi, capital) {
     if (!botSettlerPass(S, pi, nr, nc, fremd)) continue;
     prev = [r, c]; r = nr; c = nc;
   }
-  log(S, 'info', `${civOf(p).n}: Siedler findet keinen Platz.`);
+  log(S, 'info', T('%s: Siedler findet keinen Platz.', civOf(p).n));
 }
 
 /* ---------------------------------------------------- Armeebewegung nach Prioritäten
@@ -194,7 +194,7 @@ function botOutOfCity(S, pi, tiles) {
 function botReach(S, pi, army) {
   const reach = reachable(army.r, army.c, moveBudget(army),
     (r, c) => canPass(S, pi, r, c) ? (zocStop(S, pi, r, c) ? 'stop' : true) : false,
-    (r1, c1, r2, c2) => moveCost(S, r1, c1, r2, c2));
+    (r1, c1, r2, c2) => moveCost(S, r1, c1, r2, c2), S.altSchritt);
   const tiles = botOutOfCity(S, pi,
     [...reach.keys()].map(unkey).filter(([r, c]) => canStop(S, pi, r, c)));
   const hier = key(army.r, army.c);
@@ -322,7 +322,7 @@ function botPlanArmies(S, pi) {
       const naehe = t => Math.min(...feinde.map(e => hexDistance(e.r, e.c, t[0], t[1])));
       const best = spots.reduce((x, y) =>
         (naehe(y) * 100 + cost(y)) < (naehe(x) * 100 + cost(x)) ? y : x);
-      if (botStep(S, pi, a, best, `verteidigt ${label}`)) belege(a);
+      if (botStep(S, pi, a, best, T('verteidigt %s', label))) belege(a);
     }
   }
 
@@ -336,7 +336,7 @@ function botMoveArmy(S, pi, army) {
   const p = S.players[pi];
   const reach = reachable(army.r, army.c, moveBudget(army),
     (r, c) => canPass(S, pi, r, c) ? (zocStop(S, pi, r, c) ? 'stop' : true) : false,
-    (r1, c1, r2, c2) => moveCost(S, r1, c1, r2, c2));
+    (r1, c1, r2, c2) => moveCost(S, r1, c1, r2, c2), S.altSchritt);
   // Zielfelder: nur solche, auf denen die Armee auch anhalten darf (kein Meer ohne
   // Panzerschiff/Luftwaffe). Meer bleibt als Durchgangsfeld erlaubt.
   const tiles = botOutOfCity(S, pi,
@@ -353,7 +353,7 @@ function botMoveArmy(S, pi, army) {
     const top = scored.filter(x => Math.abs(x.s - best) < 1e-9).map(x => x.t);
     if (top.length === 1) return top[0];
     let idx = 0;
-    do { idx = d6(S, `mehrere gleich gute Ziele (1–${Math.min(top.length, 6)})`); } while (idx > top.length);
+    do { idx = d6(S, T('mehrere gleich gute Ziele (1–%s)', Math.min(top.length, 6))); } while (idx > top.length);
     return top[idx - 1];
   };
 
@@ -444,7 +444,7 @@ function botMoveArmy(S, pi, army) {
     } else {
       goal = chooseBy(list, () => 0);         // keine Gegnerstädte: irgendein Randfeld
     }
-    if (goal && (goal[0] !== army.r || goal[1] !== army.c)) why = 'zieht an den Reichsrand';
+    if (goal && (goal[0] !== army.r || goal[1] !== army.c)) why = T('zieht an den Reichsrand');
     else goal = null;                         // schon am besten Randfeld: stehen bleiben
     }
   }
@@ -460,7 +460,7 @@ function botResearch(S, pi, avoidFields = []) {
   const p = S.players[pi];
   let f, field, guard = 0;
   do {
-    do { f = d6(S, 'Technologiefeld (1–4)'); } while (f > 4);
+    do { f = d6(S, T('Technologiefeld (1–4)')); } while (f > 4);
     field = f - 1;
   } while (avoidFields.includes(field) && ++guard < 20);  // v2: anderes Feld als beim ersten Mal
   // Singularität, sobald ein Feld der Moderne schon beforscht ist
@@ -474,11 +474,11 @@ function botResearch(S, pi, avoidFields = []) {
   let age = 0;
   for (let a = 1; a <= 3; a++) if (techPool(S).some(t => t.f === field && t.age === a - 1 && p.techs[t.k])) age = a;
   while (age >= 0 && !techsIn(field, age, S).some(t => !p.techs[t.k])) age--;
-  if (age < 0) { log(S, 'info', `${civOf(p).n}: nichts mehr zu forschen in ${FIELDS[field]}.`); return field; }
+  if (age < 0) { log(S, 'info', T('%s: nichts mehr zu forschen in %s.', civOf(p).n, FIELDS[field])); return field; }
   const list = techsIn(field, age, S);
   let idx;
   for (let guard = 0; guard < 30; guard++) {
-    idx = d6(S, `Technologie in ${FIELDS[field]} / ${AGES[age]} (1–${list.length})`);
+    idx = d6(S, T('Technologie in %s / %s (1–%s)', FIELDS[field], AGES[age], list.length));
     if (idx <= list.length && !p.techs[list[idx - 1].k]) break;
     idx = 0;
   }

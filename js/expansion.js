@@ -17,8 +17,8 @@ function eventColumn(S, mode, roll) {
 }
 function rollEvent(S) {
   if (!evOn(S)) return null;
-  const row = d6(S, 'Ereignis: Zeile');
-  const col = eventColumn(S, S.ev.mode, d6(S, `Ereignis: Spalte (${S.ev.mode === 'easy' ? 'leicht' : 'hart'})`));
+  const row = d6(S, T('Ereignis: Zeile'));
+  const col = eventColumn(S, S.ev.mode, d6(S, T('Ereignis: Spalte (%s)', S.ev.mode === 'easy' ? T('leicht') : T('hart'))));
   if (!col) return { row, col: 0, k: null };          // leicht: ins Leere gewürfelt
   const e = EVENT_ROWS[row - 1][col - 1];
   return { row, col, k: e.k };
@@ -80,7 +80,7 @@ function startRound(S) {
 }
 function applyEvent(S) {
   const def = EVENT_BY_KEY[S.event.k];
-  log(S, 'head', `Ereignis: ${def.n}`);
+  log(S, 'head', T('Ereignis: %s', def.n));
   log(S, 'info', def.e);
   if (S.event.k === 'atomprotest') S.nukeBan = true;
   for (const pi of humanPlayers(S)) {
@@ -270,7 +270,7 @@ function initWonderPools(S, vorab) {
     refillPool(S, 1); refillPool(S, 2);
   }
   log(S, 'info', T('Verfügbare Weltwunder: ') +
-    [1, 2].map(l => `Stufe ${l}: ` + poolOf(S, l).map(k => WONDER_BY_KEY[k].n).join(', ')).join(' · '));
+    [1, 2].map(l => T('Stufe %s', l) + ': ' + poolOf(S, l).map(k => WONDER_BY_KEY[k].n).join(', ')).join(' · '));
 }
 function refillPool(S, lvl) {
   if (lvl === 3) return;                        // Stufe 3 ist vollständig verfügbar
@@ -319,7 +319,7 @@ function buildWonder(S, pi, city, wk, opts) {
   // Raumfahrt: bei jedem Wunderbau eine Technologie gratis (kein neues Zeitalter,
   // keine Singularität). Bots würfeln sie nach den normalen Bot-Forschungsregeln aus.
   if (has(p, 'raumfahrt') && p.kind !== 'bot') {
-    addFreePick(S, pi, { n: 1, unlockedOnly: true, why: 'Raumfahrt' });
+    addFreePick(S, pi, { n: 1, unlockedOnly: true, why: TECH_BY_KEY.raumfahrt.n });
     log(S, 'info', T('%s: Raumfahrt – eine Technologie gratis erforschbar.', civOf(p).n));
   }
   if (!(opts && opts.noEffect)) applyWonderEffect(S, pi, city, w);
@@ -365,7 +365,7 @@ function applyWonderEffect(S, pi, city, w) {
          Warteschlange über Züge hinweg bestehen bleibt. */
       p.freeArmies = (p.freeArmies || 0) + 2;
       p.freeArmyCity = city ? city.id : null;
-      log(S, 'act', `${civOf(p).n}: Der Koloss stellt zwei kostenlose Armeen.`, 'sonst');
+      log(S, 'act', T('%s: Der Koloss stellt zwei kostenlose Armeen.', civOf(p).n), 'sonst');
       spawnFreeArmies(S, pi);
       break;
     }
@@ -477,7 +477,7 @@ function takeCityWonders(S, city, from, to) {
   const list = S.wonders.filter(w => w.cityId === city.id);
   if (!list.length) return;
   list.forEach(w => { w.owner = to; });
-  log(S, 'fight', T('%s übernimmt %s Weltwunder:', civOf(S.players[to]).n, list.length) +
+  log(S, 'fight', T('%s übernimmt %s Weltwunder:', civOf(S.players[to]).n, list.length) + ' ' +
     list.map(w => WONDER_BY_KEY[w.k].n).join(', ') + '.');
   const p = S.players[to];
   if (list.some(w => w.lvl === 3) && p.kind !== 'barbar') p.cultureWin = S.round;
@@ -499,9 +499,10 @@ function checkCultureVictory(S, pi) {
   const p = S.players[pi];
   if (S.over) return S.over;
   if (p.cultureWin == null || S.round <= p.cultureWin) return null;
-  if (S.claims && S.claims.some(c => c.pi === pi && c.how.startsWith('Kultursieg'))) return null;
+  const how = T('Kultursieg (Weltwunder der Stufe 3)');
+  if (S.claims && S.claims.some(c => c.pi === pi && c.how === how)) return null;
   if (!wondersOf(S, pi).some(w => w.lvl === 3)) { p.cultureWin = null; return null; }
-  claimVictory(S, pi, T('Kultursieg (Weltwunder der Stufe 3)'));
+  claimVictory(S, pi, how);
   return S.over;
 }
 

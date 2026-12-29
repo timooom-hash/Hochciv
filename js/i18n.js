@@ -37,13 +37,11 @@ const DATA_EN = {
   },
   kilevel: { leicht: 'Easy', mittel: 'Medium', schwer: 'Hard' },
   evmode: {
-    hard: 'Hard (an event every round)',
-    easy: 'Light (roughly every other round)',
+    hard: 'Hard', easy: 'Light',
   },
-  maps: ['Original map (12 × 18)'],
+  maps: ['Original map'],
   shapes: {
-    tri8: 'Tile map (8 triangles)', tri9: 'Tile map (9 triangles)',
-    tri14: 'Tile map (14 triangles)',
+    tri8: 'Tile map', tri9: 'Tile map', tri14: 'Tile map',
   },
   civ: {
     griechenland: 'Greece', england: 'England', russland: 'Russia',
@@ -354,7 +352,7 @@ function applyDataLang() {
 const UI_EN = {
   /* --- Namen und Zeichen, die gleich bleiben (damit sie nicht als Lücke gemeldet werden) */
   'Hochzeivilization': 'Hochzeivilization', 'Bot': 'Bot', '👥': '👥',
-  '🇩🇪': '🇩🇪', '🇬🇧': '🇬🇧', '🔬': '🔬', '🌾': '🌾', '🪙': '🪙', '⚔︎': '⚔︎',
+  '🇩🇪': '🇩🇪', '🇬🇧': '🇬🇧', '⚔︎': '⚔︎',
 
   /* --- Menü */
   'Neues Spiel': 'New game',
@@ -364,19 +362,13 @@ const UI_EN = {
   'Spielstand laden': 'Load save',
   '%s · nur online': '%s · online only',
 
-  /* --- Einstellungen (Erweiterungsmodule) */
-  'Einstellungen': 'Settings',
-  'Kosten ohne Umtausch anzeigen': 'Show costs without exchange',
-
   /* --- Aufbau */
-  'Aufbau': 'Setup',
   'Vier Reiche': 'Four empires',
   'Drei Reiche': 'Three empires',
   '1 gegen 1': '1 vs 1',
   'Karte': 'Map',
   'Mensch': 'Human',
   'Fähigkeit': 'Ability',
-  'Mit Ereignissen': 'With events',
   'Ereignisstärke': 'Event strength',
   'Marathon': 'Marathon',
   'Marathon · Fähigkeiten draften': 'Marathon · draft abilities',
@@ -384,19 +376,9 @@ const UI_EN = {
   'Marathonkarte (%s × %s)': 'Marathon map (%s × %s)',
   'Nicht am Zug.': 'Not your turn.',
   'Diese Fähigkeit liegt nicht zur Wahl.': 'This ability is not available.',
-  'Alle haben gewählt – die Partie kann beginnen.': 'Everyone has chosen – the game can begin.',
-  '%s wählt Fähigkeit %s von 2 (Wahl %s von %s, Schlangenreihenfolge).': '%s chooses ability %s of 2 (pick %s of %s, snake order).',
-  'Zur Wahl': 'Available',
-  'Reiche in Zugfolge': 'Empires in turn order',
-  'Bot – ohne Fähigkeiten': 'bot – no abilities',
-  'noch keine Fähigkeit': 'no ability yet',
+  '%s wählt Fähigkeit %s von 2.': '%s chooses ability %s of 2.',
   'Bogen': 'Techs',
-  'Hauptstadt im ersten Zug, ohne Fähigkeiten: %s': 'Capital in the first turn, without abilities: %s',
-  'Starttechnologien: %s': 'Starting technologies: %s',
   '%s · Starttechnologien': '%s · starting technologies',
-  'Ausgewürfelt vor dem Draft – im Spiel steht genau das hier. Kosten ohne Fähigkeiten.': 'Rolled before the draft – this is exactly what the game will have. Costs without abilities.',
-  'Marathon: Technologien kosten je Zeitalter das Zwei-, Drei-, Vier- und Fünffache, die Singularität %s – die Kosten hier sind schon umgerechnet. Griechenlands Günstige Forschung und die Wissenschaftliche Methode ziehen doppelt ab. Militärsieg erst mit %s eroberten Hauptstädten; eine eroberte Hauptstadt ist danach eine gewöhnliche Stadt, ihr altes Reich spielt ohne Hauptstadt weiter.':
-    'Marathon: technologies cost two, three, four and five times as much depending on the age, the Singularity %s – the costs shown here already include that. Greece’s cheap research and the scientific method take off twice as much. A military victory takes %s captured capitals; a captured capital becomes an ordinary city, and its former empire plays on without a capital.',
   'Techs %s günstiger (je Zeitalter, im Marathon doppelt)': 'Techs %s cheaper (by age, doubled in marathon)',
   'Techkosten %s (je Zeitalter, im Marathon doppelt)': 'Tech costs %s (by age, doubled in marathon)',
   'Techkosten %s (je Zeitalter)': 'Tech costs %s (by age)',
@@ -411,7 +393,6 @@ const UI_EN = {
   ' · Marathon': ' · marathon',
   '%s: Fähigkeiten %s.': '%s: abilities %s.',
   'Alter Techtree': 'Old tech tree',
-  'In dieser Partie gilt noch der alte Techtree.': 'This game still uses the old tech tree.',
   'Spiel beginnen': 'Start game',
   'Plättchenkarte: die offenen Dreiecke liegen gleich, das eigene legt jede*r selbst – Lage wählen, Hauptstadt setzen, verdeckt.':
     'Tile map: the open triangles are placed right away, your own one you place yourself – choose an orientation, set the capital, face down.',
@@ -430,7 +411,6 @@ const UI_EN = {
   'Runde 1': 'Round 1',
   'letzte Runde (%s)': 'final round (%s)',
   '>%s der Bevölkerung zum Sieg': '>%s of the population to win',
-  'Wissen': 'Science',
   'Nahrung': 'Food',
   'Münzen': 'Coins',
   'Macht': 'Power',
@@ -450,7 +430,7 @@ const UI_EN = {
   '%s Weltwunder mit %s zerstört – nicht wieder baubar.':
     '%s wonders destroyed with %s – cannot be rebuilt.',
   '%s Wissenschaft': '%s science',
-  ' %s Wissenschaft': ' %s science',
+  '%s Wissenschaft insgesamt': '%s total research',          // Wortlaut des Autors (v123)
   ' und ': ' and ',
   ' · Mensch vor Bot': ' · human before bot',
   ' · Weltwunder': ' · wonders',
@@ -506,7 +486,6 @@ const UI_EN = {
   '%s: Siedler gründet %s auf %s/%s.': '%s: settler founds %s on %s/%s.',
   '%s: Siedler zieht auf %s/%s (nächstes siedelbares Feld).': '%s: settler moves to %s/%s (nearest settleable tile).',
   '%s: %s gegründet auf %s/%s (%s Nahrung, Bevölkerung %s).': '%s: %s founded on %s/%s (%s food, population %s).',
-  '%s: %s wächst auf %s': '%s: %s grows to %s',
   '%s: %s wächst auf %s (%s Nahrung, %s Münzen).': '%s: %s grows to %s (%s food, %s coins).',
   '%s: %s wächst auf %s.': '%s: %s grows to %s.',
   '%s: %s wächst kostenlos auf %s.': '%s: %s grows to %s for free.',
@@ -524,8 +503,6 @@ const UI_EN = {
   '%s: neue Armee in %s.': '%s: new army in %s.',
   '%s: nächste Runde doppelte Erträge (Taj Mahal).': '%s: double yields next round (Taj Mahal).',
   '%s: verfügbar in %s (%s):': '%s: available in %s (%s):',
-  '(%s Nahrung, %s Münzen).': '(%s food, %s coins).',
-  '(Bot)': '(bot)',
   'Armee %s/%s: +%s': 'Army %s/%s: +%s',
   'Armee bauen': 'Build army',
   'Atomwaffen nicht erforscht.': 'Nuclear weapons not researched.',
@@ -586,7 +563,7 @@ const UI_EN = {
   'Militärsieg (Hauptstadt von %s erobert)': 'Military victory (captured the capital of %s)',
   'Mindestens 3 Felder Abstand zu allen Städten.': 'At least 3 tiles away from every city.',
   'Nahrungsdefizit von %s': 'Food deficit of %s',
-  'Nahrungsproduktion würde negativ – Gentechnik oder Massenmedien nötig.': 'Food production would go negative – genetic engineering or mass media needed.',
+  'Zu wenig Nahrungseinkommen.': 'Not enough food income.',
   'Neue Städte wachsen erst nächste Runde.': 'New cities only grow from next round.',
   'Nicht auf Meer.': 'Not on sea.',
   'Nicht auf einem Vulkan.': 'Not on a volcano.',
@@ -644,6 +621,27 @@ const UI_EN = {
   'stürmt die belagerte Hauptstadt': 'storms the besieged capital',
   '%s · Forschung vor dem Legen': '%s · research before placing',
   '%s: verfügbar (vor dem Legen ausgewürfelt):': '%s: available (rolled before placing):',
+  // Bis v121 standen diese auch im englischen Spiel deutsch da (v122): Protokoll, Würfe, Spielende
+  'leicht': 'light',
+  'hart': 'hard',
+  'Wurf': 'Roll',
+  'Siedeln': 'Settle',
+  'verteidigt %s': 'defends %s',
+  'zieht an den Reichsrand': 'moves to the edge of its empire',
+  'mehrere gleich gute Ziele (1–%s)': 'several equally good targets (1–%s)',
+  'Richtung 1=O 2=SO 3=SW 4=W 5=NW 6=NO': 'Direction 1=E 2=SE 3=SW 4=W 5=NW 6=NE',
+  'Technologiefeld (1–4)': 'Technology field (1–4)',
+  'Technologie in %s / %s (1–%s)': 'Technology in %s / %s (1–%s)',
+  '%s: nichts mehr zu forschen in %s.': '%s: nothing left to research in %s.',
+  '%s: Siedler findet keinen Platz.': '%s: the settler finds no site.',
+  '%s: Der Koloss stellt zwei kostenlose Armeen.': '%s: the Colossus provides two free armies.',
+  'Ereignis: Zeile': 'Event: row',
+  'Ereignis: Spalte (%s)': 'Event: column (%s)',
+  'Rundenende: %s gewinnt. %s': 'End of the round: %s wins. %s',
+  'Rundenende: %s gewinnt nach Punkten (%s)': 'End of the round: %s wins on points (%s)',
+  '%s · Punktvergleich am Rundenende: %s': '%s · points at the end of the round: %s',
+  'Unbekannte Technologie.': 'Unknown technology.',
+  'Zu wenig Mittel.': 'Not enough resources.',
   '%s: %s %s versorgen %s Bevölkerung – Nahrung %s':
     '%s: %s %s feed %s population – food %s',
 
@@ -656,24 +654,15 @@ const UI_EN = {
     'Use %s %s',
   '%s %s zurücknehmen':
     'Take back %s %s',
-  '%s eingesetzt':
-    '%s used',
   '%s könnte sie erforschen':
     '%s could research it',
   '%s%s hat sie erforscht':
     '%s%s has researched it',
   '%s/2 in dieser Stadt':
     '%s/2 in this city',
-  '%s: %s übrig':
-    '%s: %s left',
   '+%s Macht':
     '+%s power',
-  '<p class="hint">Mit <b>Gentechnik</b> oder <b>Massenmedien</b> ließe sich ein Teil davon aus Wissenschaft oder Münzen bestreiten.</p>':
-    '<p class="hint">With <b>genetic engineering</b> or <b>mass media</b> part of it could be covered from science or coins.</p>',
-  '<p class="sub" style="margin-top:10px">Aus anderen Quellen bestreiten – höchstens %s, also nur die tatsächlichen Kosten.</p>':
-    '<p class="sub" style="margin-top:10px">Cover from other sources – at most %s, so only the actual cost.</p>',
-  '<p class="sub">%s <b>%s</b> ist dran. Das eigene Startplättchen sehen die anderen erst nach dem Aufdecken – jetzt also Gerät übergeben.</p> <button class="btn primary wide" id="pl-gate">Plättchen ansehen</button>':
-    '<p class="sub">%s <b>%s</b> is up. The others only see your starting tile after the reveal – so hand the device over now.</p> <button class="btn primary wide" id="pl-gate">Look at the tile</button>',
+  'Plättchen ansehen': 'Look at the tile',
   'Alle Plättchen liegen schon.': 'All tiles are already placed.',
   'Andere Reiche':
     'Other empires',
@@ -695,8 +684,7 @@ const UI_EN = {
     'Siege %s/2',
   /* --- Kampf nachspielen (v90) */
   '%s Kämpfe – Tippen auf die Karte überspringt': '%s fights – tap the map to skip',
-  'Flanke': 'Flank',
-  'Stadt': 'City',
+  '%s Kämpfe': '%s fights',
   'Armee zerstört': 'army destroyed',
   'hält': 'holds',
   'Stadt zerstört': 'city destroyed',
@@ -706,8 +694,6 @@ const UI_EN = {
     'Pop.',
   'Bevölkerung':
     'Population',
-  'Bevölkerung %s · Verteidigung %s':
-    'Population %s · defence %s',
   'Bevölkerung opfern':
     'Sacrifice population',
   'Bevölkerungswachstum':
@@ -730,22 +716,15 @@ const UI_EN = {
     'Of that, %s covers',
   'Deine Armeen in Reichweite: %s · Angriffswert %s':
     'Your armies in range: %s · attack value %s',
-  'Deine Weltwunder — Stufe 1: %s · Stufe 2: %s · Stufe 3: %s · nächstes Wunder %s Münzen':
-    'Your wonders — level 1: %s · level 2: %s · level 3: %s · next wonder %s coins',
+  'Nächstes Wunder: %s': 'Next wonder: %s',
   'Der Apostolische Palast schützt dich davor.':
     'The Apostolic Palace shields you from it.',
-  'Der Spaltenwürfel ging ins Leere.':
-    'The column die came up empty.',
   'Die Bevölkerung isst (%s)':
     'The population eats (%s)',
-  'Dieses Spiel läuft ohne Ereignisse und ohne Weltwunder.':
-    'This game runs without events and without wonders.',
   'Eine beliebige Technologie desselben Feldes aus einem früheren Zeitalter, kostenlos.':
     'Any technology of the same field from an earlier age, for free.',
   'Eisenbahn bauen':
     'Build railway',
-  'Eisenbahn gebaut':
-    'Railway built',
   'Eisenbahn noch nicht erforscht':
     'railway not researched yet',
   'Ereignis: %s':
@@ -760,12 +739,8 @@ const UI_EN = {
     'There is no tile map for this number of players.',
   'Melden Mensch und Bot in derselben Runde einen Sieg an, gewinnt der Mensch – auch mit weniger Punkten.':
     'If a human and a bot both claim a victory in the same round, the human wins – even with fewer points.',
-  'Hauptstadt':
-    'Capital',
   'Hauptstadt auf ein markiertes Feld tippen':
     'tap a highlighted tile to place the capital',
-  'Hauptstadt gesetzt – „Fertig", wenn es passt':
-    'capital set – “Done” when it fits',
   'Hauptstädte nur auf Land.':
     'Capitals on land only.',
   'Hier lässt sich nichts weiter bauen.':
@@ -780,31 +755,15 @@ const UI_EN = {
     'No actions this round.',
   'Keine Wunder verfügbar.':
     'No wonders available.',
-  'Kosten %s Münzen · diese Stadt hat %s/2 Wunder · verfügbar: %s Münzen':
-    'Cost %s coins · this city has %s/2 wonders · available: %s coins',
   'Kostenlos wachsen':
     'Grow for free',
-  'Lage %s von %s':
-    'Orientation %s of %s',
-  'Macht kaufen':
-    'Buy power',
-  'Menü':
-    'Menu',
   'Nahrung diese Runde':
     'Food this round',
   'Nahrungsdefizit %s – Nahrung bleibt bei 0.':
     'Food deficit %s – food stays at 0.',
-  '1 %s deckt %s':
-    '1 %s covers %s',
-  'Münze':
-    'coin',
-  'Nichts einzusetzen.':
-    'Nothing to use.',
-  'Noch %s kostenlose Technologie(n).':
-    '%s free technology/technologies left.',
+  '%s gratis': '%s free',
   'Zug beenden?': 'End turn?',
-  '%s verfallen am Zugende – genug für: %s.': '%s expire at the end of the turn – enough for: %s.',
-  'Noch offen: %s.': 'Still open: %s.',
+  'Noch möglich: %s.': 'Still possible: %s.',
   'Freie Forschung': 'Free research',
   'Zurück': 'Back',
   'Nur auf Land – und nicht so nah an einem fremden Startplättchen.':
@@ -829,49 +788,26 @@ const UI_EN = {
     'Found city',
   'Straße bauen':
     'Build road',
-  'Straße gebaut':
-    'Road built',
   'Stufe %s':
     'Level %s',
   'Summe':
     'Total',
   'Technologien kopieren':
     'Copy technologies',
-  'Technologien · %s Wissenschaft verfügbar':
-    'Technologies · %s science available',
   'Techs':
     'Techs',
-  'Ungedeckt: %s 🌾 – die Nahrung bleibt bei 0, die Bevölkerung nimmt keinen Schaden.':
-    'Uncovered: %s 🌾 – food stays at 0, the population takes no harm.',
-  'Es fehlen %s 🌾 – erst decken.': '%s 🌾 missing – cover that first.',
-  'deckt, was fehlt': 'covers what is missing',
-  'Erst die Bevölkerung versorgen: %s 🌾 fehlen.': 'Feed your population first: %s 🌾 missing.',
-  'Verdeckt legen':
-    'Place face down',
-  'Verfügbar, Stufe %s':
-    'Available, level %s',
+  'Ungedeckt: %s – die Nahrung bleibt bei 0, die Bevölkerung nimmt keinen Schaden.':
+    'Uncovered: %s – food stays at 0, the population takes no harm.',
+  'Es fehlen %s – erst decken.': '%s missing – cover that first.',
+  'Erst die Bevölkerung versorgen: %s Nahrung fehlen.': 'Feed your population first: %s food missing.',
   'Weiter':
     'Continue',
   'Wunder':
     'Wonders',
-  'Zielfeld antippen':
-    'Tap the target tile',
   'Zurück zum Menü':
     'Back to the menu',
   'Tipp':
     'Tip',
-  'Nochmal spielen':
-    'Play again',
-  'an':
-    'on',
-  'auf %s':
-    'to %s',
-  'auf %s · %s':
-    'to %s · %s',
-  'aus':
-    'off',
-  'deckt alles, was die Bevölkerung isst':
-    'covers everything the population eats',
   'diese Runde schon eingesetzt':
     'already used this round',
   'diese Runde schon geopfert':
@@ -884,20 +820,12 @@ const UI_EN = {
     'free-standing',
   'gratis':
     'free',
-  'hat sie erforscht':
-    'has researched it',
   'hier liegt schon eine Eisenbahn':
     'there is already a railway here',
   'keines':
     'none',
-  'könnte sie erforschen':
-    'could research it',
-  'muss die Stadt noch verlassen':
-    'still has to leave the city',
   'nichts baubar (Münzen oder Stufenregel)':
     'nothing buildable (coins or level rule)',
-  'noch keins':
-    'none yet',
   'nur herrenlose Felder':
     'unowned tiles only',
   'obsolet – seit der Moderne nicht mehr nutzbar':
@@ -932,8 +860,8 @@ const UI_EN = {
     'Trade routes: every city of yours except the capital that is connected to it by an unbroken road yields +%s on all three yields – via a pure railway +%s. Mixed routes count as road. The route may run through unclaimed and foreign territory; only a foreign city breaks it.',
   'Bewegung, Straßen und Eisenbahn':
     'Movement, roads and railways',
-  'Jede Armee hat je Zug 3 Bewegungspunkte (mit Panzerschiff 6, mit Luftwaffe 9); ein Schritt aufs Nachbarfeld kostet 1. Armeen ziehen nicht auf Städte und nicht auf andere Armeen. Eine Armee, die in einer Stadt entsteht, muss sie im selben Zug verlassen.':
-    'Each army has 3 movement points per turn (6 with Ironclad, 9 with Air force); a step to a neighbouring tile costs 1. Armies never move onto cities or onto other armies. An army that appears in a city must leave it in the same turn.',
+  'Jede Armee hat je Zug 3 Bewegungspunkte (mit Panzerschiff 6, mit Luftwaffe 9); ein Schritt aufs Nachbarfeld kostet 1 – oder den Rest, wenn weniger übrig ist. Armeen ziehen nicht auf Städte und nicht auf andere Armeen. Eine Armee, die in einer Stadt entsteht, muss sie im selben Zug verlassen.':
+    'Each army has 3 movement points per turn (6 with Ironclad, 9 with Air force); a step to a neighbouring tile costs 1 – or whatever is left, if that is less. Armies never move onto cities or onto other armies. An army that appears in a city must leave it in the same turn.',
   'Straßen (ab Rad) und Eisenbahnen (ab Eisenbahn, auch ohne Rad) baust du, indem du ein Feld antippst – auf Land, in deinem Gebiet oder auf herrenlosen Feldern, nicht auf Städten. Straße 1 Münze, Eisenbahn 2 Münzen, auf einer Straße 1.':
     'You build roads (from The wheel) and railways (from Railway, no wheel needed) by tapping a tile – on land, in your territory or on unclaimed tiles, not on cities. Road 1 coin, railway 2 coins, 1 on a road.',
   'Ein Schritt kostet ½, wenn beide Felder mindestens eine Straße haben, und 1/10, wenn beide eine Eisenbahn haben. Ein Stadtfeld zählt als Straße bzw. Eisenbahn, sobald ein Nachbarfeld eine hat. Straßen und Eisenbahnen gehören niemandem – auch gegnerische Armeen fahren darauf.':
@@ -973,23 +901,16 @@ const UI_EN = {
   'Zugablauf':
     'Turn sequence',
 
-  'Aktionen':
-    'Actions',
 
 
   'Eisenbahn': 'Railway',
   'Straße': 'Road',
   '(%s offen)': '(%s open)',
 
-  'Die Reiche in Zugfolge': 'The empires in turn order',
   'Mit Ereignissen – das erste fällt zu Beginn der ersten Runde.': 'With events – the first one comes at the start of round one.',
-  'Weltwunder im Stapel, Stufe %s': 'World wonders in the stack, level %s',
-  'Bots haben keine Fähigkeit': 'Bots have no ability',
   'ausgeschieden': 'eliminated',
 
-  'Ertragsübersicht': 'Yield overview',
   /* --- Kartenansichten (v75): Gründungsmodus, Machtringe (der Umschalter „Erträge" ist seit v87 weg) */
-  'Feld für die neue Stadt antippen': 'Tap a tile for the new city',
   'Ringe auf der Karte, ein Teilstück je Punkt: in der Farbe des Besitzers seine Verteidigung bzw. sein Machtwert, in fremder Farbe der Angriff bzw. die Flankierer. Überwiegt ein fremder Anteil, läuft die Belagerung bzw. fällt die Armee – bei Gleichstand hält der Verteidiger. Über %s Punkte nur noch als Anteil.':
     'Rings on the map, one segment per point: the owner’s colour is its defence or power value, other colours are attackers or flankers. If another share is larger, the siege runs or the army falls – on a tie the defender holds. Above %s points only the share is shown.',
   'Rot umrandet: ein anderes Feld bringt von etwas mehr und von nichts weniger.':
@@ -1031,7 +952,6 @@ const UI_EN = {
   'Wachstum': 'Growth',
   'Alle Städte kostenlos wachsen': 'Grow all cities for free',
   'Alle Städte wachsen': 'Grow all cities',
-  'Alle Städte sind gewachsen.': 'All cities have grown.',
   'Gewachsen: %s von %s Städten.': 'Grown: %s of %s cities.',
   '1 Stadt': '1 city',
   '%s Städte': '%s cities',
@@ -1049,6 +969,12 @@ const UI_EN = {
   'Exportieren': 'Export',
   'Importieren': 'Import',
   'Zurücksetzen': 'Reset',
+  'Zeilen': 'Rows',
+  'Spalten': 'Columns',
+  'hochzeiv-karte.json': 'hochzeiv-map.json',
+  'hochzeiv-spielstand.json': 'hochzeiv-save.json',
+  // title und aria-label aus index.html
+  'Schließen': 'Close',
 
   /* --- Züge von KI und Bots nachspielen (v94) */
   '%s gründet %s Städte': '%s founds %s cities',
@@ -1108,8 +1034,8 @@ const UI_EN = {
     'Economic victory above %s of the world population (Theology %s, United Nations %s).',
   'Immer die Plättchenkarte.': 'Always the tile map.',
   'Immer die Plättchenkarte aus acht Dreiecken.': 'Always the tile map of eight triangles.',
-  'Vier Reiche auf einer Zufallskarte, viermal so groß wie die Originalkarte. Technologien kosten je Zeitalter das %s-Fache, die Singularität %s; Griechenlands Rabatt und die Wissenschaftliche Methode zählen %s-fach. Der Militärsieg verlangt %s eroberte Hauptstädte. Vor dem ersten Zug draften alle ihre Fähigkeiten: je zwei, in Schlangenreihenfolge.':
-    'Four empires on a random map, four times the size of the original map. Technologies cost %s times as much per age, the Singularity %s; Greece\'s discount and the Scientific Method count %s times. A military victory needs %s conquered capitals. Before the first turn everyone drafts their abilities: two each, in snake order.',
+  'Vier Reiche auf einer Zufallskarte, viermal so groß wie die Originalkarte. Technologien kosten je Zeitalter das %s-Fache, die Singularität %s; Griechenlands Rabatt und die Wissenschaftliche Methode zählen %s-fach. Der Militärsieg verlangt %s eroberte Hauptstädte; eine eroberte ist danach eine gewöhnliche Stadt, ihr altes Reich spielt ohne Hauptstadt weiter. Vor dem ersten Zug draften alle ihre Fähigkeiten: je zwei, in Schlangenreihenfolge.':
+    'Four empires on a random map, four times the size of the original map. Technologies cost %s times as much per age, the Singularity %s; Greece\'s discount and the Scientific Method count %s times. A military victory needs %s conquered capitals; a conquered one becomes an ordinary city, and its old empire plays on without a capital. Before the first turn everyone drafts their abilities: two each, in snake order.',
   'Jeder Platz wählt frei, auch zweimal dieselbe Zivilisation; Doppelte bekommen Ziffern und eine eigene Farbe. Gezogen wird in der Reihenfolge der Plätze.':
     'Every seat chooses freely, even the same civilisation twice; duplicates get numerals and a colour of their own. Turns follow the order of the seats.',
   // v111: experimentelle Zivilisationen
@@ -1132,6 +1058,8 @@ const UI_EN = {
 
   /* --- v117: Erstes Spiel, die vier Stufen (js/lehrgang.js, js/ui/lehrgang.js); v118: Spielende */
   'Kapitel %s: %s': 'Chapter %s: %s',
+  'Rückgängig': 'Undo',
+  'Rückgängig machen geht nur im Tutorial.': 'You can only undo in the tutorial.',
   'Weiter · %s': 'Next · %s',
   'Sieg: Singularität – das Spiel endet mit der laufenden Runde.': 'Victory: Singularity – the game ends with the current round.',
   'Sieg: mehr als %s der Weltbevölkerung, geprüft am Ende jeder Runde, wenn alle gleich oft gezogen haben.':
@@ -1144,7 +1072,6 @@ const UI_EN = {
   'In dieser Partie wachsen Städte nicht.': 'Cities don\'t grow in this game.',
   'In dieser Partie gibt es keine Armeen.': 'There are no armies in this game.',
   'In dieser Partie gibt es keine Macht.': 'There is no power in this game.',
-  'Bevölkerung %s': 'Population %s',
   'Handelsroute +%s': 'Trade route +%s',
   'die Hälfte': 'half',
   'ein Drittel': 'a third',
@@ -1161,40 +1088,50 @@ const UI_EN = {
   'Du bist das Oberhaupt %s und führst dein Volk von der Steinzeit bis zur Singularität.':
     'You are the leader %s and will lead your people from the Stone Age to the Singularity.',
   'Gründe als Erstes eine zweite Stadt.': 'Start by founding a second city.',
-  'Die Zeichen zeigen, was ein Feld bringt: Glühbirne Wissenschaft, Weizen Nahrung, Münze Münzen. Eine Stadt bekommt den Ertrag der sechs Felder um sie herum.':
-    'The symbols show what a tile yields: bulb for science, wheat for food, coin for coins. A city gets the yields of the six tiles around it.',
-  'Die Zahl in der Stadt ist der Preis einer neuen Stadt dort, in Nahrung: %s für deine zweite Stadt (danach %s, %s, %s …) plus die Schritte von deiner Hauptstadt. Rot: reicht diesen Zug nicht.':
-    'The number in the city is the price of a new city there, in food: %s for your second city (then %s, %s, %s …) plus the steps from your capital. Red: not enough this turn.',
-  'Technologien gehören zu einem Feld – hier %s und %s – und zu einem von vier Zeitaltern. Ob eine Technologie verfügbar ist, entscheidet ein Würfel, sobald ihr Zeitalter offen ist: 50 zu 50 – je Feld und Zeitalter aber mindestens eine. Blasse Karten gehören zu einem Zeitalter, das noch zu ist; durchgestrichene sind nicht verfügbar.':
-    'Technologies belong to a field – here %s and %s – and to one of four ages. Whether a technology is available is decided by a die once its age is open: 50/50 – but at least one per field and age. Faded cards belong to an age that is still closed; crossed-out ones are not available.',
-  'Jedes Feld ist eine Leiter: Deine erste Technologie eines Zeitalters öffnet das nächste Zeitalter in diesem Feld.':
-    'Each field is a ladder: your first technology of an age opens the next age in that field.',
-  'Die Technologien hier steigern Erträge: „%s“ heißt, jeder Wald um deine Städte bringt jetzt 1 Wissenschaft. Für dasselbe Gelände und denselben Ertrag zählt nur die beste.':
-    'The technologies here raise yields: “%s” means every forest around your cities now brings 1 science. For the same terrain and yield only the best one counts.',
-  'Fehlt Nahrung oder Wissenschaft, springen Münzen ein: %s Münzen zahlen 1 Nahrung oder 1 Wissenschaft. Das Spiel tauscht von selbst – %s zeigt, was tatsächlich abgeht.':
-    'If food or science runs short, coins step in: %s coins pay for 1 food or 1 science. The game converts by itself – %s shows what will actually be paid.',
-  'Diesen Zug reicht es für nichts mehr. Beende deinen Zug – Übriges verfällt, und der nächste Zug bringt neues Einkommen.':
-    'There is nothing left you can afford this turn. End your turn – leftovers expire, and the next turn brings new income.',
-  'Gründe weiter Städte und forsche weiter. Die Singularität bringt dir den Sieg. Viel Glück!':
-    'Keep founding cities and researching. The Singularity wins you the game. Good luck!',
-  'Deine Städte können jetzt wachsen: einmal je Zug um 1 Bevölkerung. Jede Bevölkerung bringt 1 Wissenschaft und 1 Münze, isst aber 1 Nahrung.':
-    'Your cities can now grow: by 1 population once per turn. Each population brings 1 science and 1 coin but eats 1 food.',
-  'Neu ist der Wirtschaftssieg: mehr als %s der Weltbevölkerung, <b>wenn die Runde endet</b> – also nach dem Zug deines Gegners, nicht nach deinem.':
-    'New: the economic victory – more than %s of the world population <b>when the round ends</b>, so after your opponent\'s turn, not after yours.',
-  'Im Technologiebogen warten außerdem neue Technologien – entdecke sie und probiere sie aus.':
-    'The technology board also holds new technologies – discover them and try them out.',
-  'Wachsen kostet je Bevölkerung, die die Stadt schon hat, 1 Nahrung und 1 Münze – je größer die Stadt, desto teurer.':
-    'Growing costs 1 food and 1 coin for each population the city already has – the bigger the city, the more expensive.',
-  'Und dein Nahrungseinkommen darf nicht unter 0 fallen: Würde es das, wächst keine Stadt mehr.':
-    'And your food income must not drop below 0: if it would, no city can grow.',
-  'Armeen kämpfen am Ende des Zugs ihres Reichs.': 'Armies fight at the end of their empire\'s turn.',
-  '<b>Gegen Städte:</b> Jede Armee neben einer gegnerischen Stadt greift mit der Macht ihres Reichs an. Ist der Angriff größer als die Verteidigung – die Bevölkerung plus die Macht jeder verteidigenden Armee daneben, in der Hauptstadt doppelt –, ist die Stadt belagert. Gewinnst du zweimal in Folge, gehört sie dir.':
-    '<b>Against cities:</b> every army next to an enemy city attacks with its empire\'s power. If the attack is greater than the defense – the population plus the power of each defending army next to it, doubled in a capital – the city is under siege. Win twice in a row and it is yours.',
-  '<b>Gegen Armeen:</b> Stehen zwei deiner Armeen auf gegenüberliegenden Seiten einer gegnerischen Armee und ist deine Macht größer als die ihres Reichs, wird sie zerstört – sie ist flankiert.':
-    '<b>Against armies:</b> if two of your armies stand on opposite sides of an enemy army and your power is greater than its empire\'s, it is destroyed – it has been flanked.',
-  'Eroberst du die gegnerische Hauptstadt, gewinnst du sofort: der Militärsieg.':
-    'Conquer the enemy capital and you win at once: the military victory.',
-  'Der Technologiebogen hat jetzt ein drittes Feld: %s. Viel Glück!': 'The technology board now has a third field: %s. Good luck!',
+  // Kapitel 1 bis 3: die Fenster zu Beginn (Kapitel 3 seit v123, 1 und 2 seit v124, js/ui/lehrkapitel.js)
+  'Jeden Zug bekommst du, was die sechs Felder um deine Stadt bringen.': 'Each turn you get what the six tiles around your city yield.',
+  '„Stadt gründen“ zeigt, was jedes Feld bringt und was eine Stadt dort kostet.':
+    '“Found city” shows what each tile yields and what a city there costs.',
+  'Die zweite Stadt kostet %s Nahrung, dann %s,\u00a0%s,\u00a0%s\u00a0… – und dazu die Schritte ab der Hauptstadt.':
+    'The second city costs %s food, then %s,\u00a0%s,\u00a0%s\u00a0… – plus the steps from your capital.',
+  'Ab dem nächsten Zug bringt auch sie den Ertrag ihrer sechs Felder.': 'From the next turn on, it brings you the yields of its six tiles, too.',
+  'Technologien steigern deine Erträge – hier jeden Wald um %s Wissenschaft.': 'Technologies raise your yields – here, every forest by %s science.',
+  'Deine erste Technologie eines Zeitalters öffnet das nächste – in ihrer Spalte.': 'Your first technology of an age opens the next age – in its column.',
+  'Ein Würfel entscheidet, was dort verfügbar ist: etwa die Hälfte, mindestens eine.': 'A die decides what is available there: about half, at least one.',
+  'Fehlt Nahrung oder Wissenschaft, springen Münzen ein: %s für 1.': 'If food or science runs short, coins step in: %s for 1.',
+  'Was am Ende deines Zugs übrig ist, verfällt. Der nächste bringt neues Einkommen.': 'What is left at the end of your turn expires. The next turn brings new income.',
+  'Je eine Technologie der Moderne pro Spalte, dann die Singularität: Du gewinnst!': 'One Modern Age technology per column, then the Singularity: you win!',
+  'Deine Städte können jetzt wachsen: jede einmal je Zug um 1 Bevölkerung.': 'Your cities can now grow: each once per turn, by 1 population.',
+  'Jede Bevölkerung bringt 1 Wissenschaft und 1 Münze, isst aber 1 Nahrung.': 'Each population brings 1 science and 1 coin but eats 1 food.',
+  'Wachsen kostet je Bevölkerung, die schon da ist, 1 Nahrung und 1 Münze.': 'Growing costs 1 food and 1 coin per population already there.',
+  'Fiele dein Nahrungseinkommen unter 0, wächst keine Stadt mehr.': 'If your food income would drop below 0, no city can grow.',
+  'Du gewinnst mit mehr als %s der Weltbevölkerung.': 'You win with more than %s of the world population.',
+  'Gezählt wird am Rundenende – nach dem Zug deines Gegners.': 'It counts when the round ends – after your opponent\'s turn.',
+  'Unter „Forschen“ warten neue Technologien – probiere sie aus.': 'New technologies are waiting under “Research” – try them out.',
+  'Überspringen': 'Skip',
+  'Armeen baust du in deinen Städten.': 'You build armies in your cities.',
+  'Jede Armee zieht bis zu %s Felder je Zug.': 'Each army moves up to %s tiles per turn.',
+  'Bevor dein Zug endet, muss jede Armee die Stadt verlassen.': 'Every army must leave the city before your turn ends.',
+  'Flankiere eine gegnerische Armee: zwei deiner Armeen auf gegenüberliegenden Seiten.':
+    'Flank an enemy army: two of yours on opposite sides.',
+  'Endet ein Zug, greifen alle Armeen dieses Reichs von selbst an – hier mit Macht %s gegen %s.':
+    'When a player\'s turn ends, all their armies attack automatically – here, power %s against %s.',
+  'Deine ist größer – ihre Armee ist zerstört.': 'Yours is higher – their army is destroyed.',
+  'Eine Armee neben einer gegnerischen Stadt greift am Ende deines Zugs die Stadt an.': 'An army next to an enemy city attacks the city at the end of your turn.',
+  'Deine Macht zählt gegen ihre Bevölkerung: %s gegen %s.': 'Your power counts against its population: %s against %s.',
+  'Erfolg: Die Stadt ist belagert. Es zählen nur erfolgreiche Angriffe – zwei in Folge erobern sie.':
+    'Success: the city is under siege. Only successful attacks count – two in a row conquer it.',
+  'Dann stellt der Gegner in seinem Zug eine Armee neben die Stadt.': 'Then, on their turn, the opponent moves an army next to the city.',
+  'Ihre Macht kommt zur Verteidigung dazu: %s + %s = %s.': 'Its power is added to the defence: %s + %s = %s.',
+  'Die Belagerung bleibt. Gebrochen ist sie erst, wenn dein nächster Angriff nicht höher als %s ist.':
+    'The siege goes on. It is only broken if your next attack is not higher than %s.',
+  'Eine zweite Armee verdoppelt deinen Angriff: %s × %s = %s.': 'A second army doubles your attack: %s × %s = %s.',
+  'Mehr Macht zählt für jede Armee: %s × %s = %s.': 'More power counts for every army: %s × %s = %s.',
+  'Dein Zug endet: der zweite erfolgreiche Angriff in Folge. Die Stadt gehört dir!': 'Your turn ends: the second successful attack in a row. The city is yours!',
+  'Sie wird geplündert und verliert dabei %s Bevölkerung.': 'It gets plundered and loses %s population.',
+  'Eine Stadt mit höchstens %s Bevölkerung wird dabei zerstört.': 'A city with %s population or less is razed instead.',
+  'Eroberst du die gegnerische Hauptstadt, gewinnst du. Sie verteidigt doppelt.':
+    'Take the enemy capital and you win. It defends at double strength.',
   'Diese Armee ist deine militärische Präsenz auf der Karte. Eigene Stärke hat sie nicht: Sie kämpft mit deiner Macht ⚔︎ – im Moment %s.':
     'This army is your military presence on the map. It has no strength of its own: it fights with your power ⚔︎ – right now %s.',
   'Macht kaufst du mit Münzen unter „Macht“, %s Münzen je Punkt. Zu Beginn jedes deiner Züge verlierst du %s davon.':
@@ -1202,11 +1139,11 @@ const UI_EN = {
   'Macht wirkt nur über Armeen – ohne Armee bringt sie nichts. Baue zuerst eine Armee in einer deiner Städte.':
     'Power only works through armies – without an army it does nothing. First build an army in one of your cities.',
   '%s greift %s an: Angriff %s gegen Verteidigung %s. Ist %s im nächsten Zug wieder stärker, fällt die Stadt.':
-    '%s is attacking %s: attack %s against defense %s. If %s is stronger again next turn, the city falls.',
+    '%s is attacking %s: attack %s against defence %s. If %s is stronger again next turn, the city falls.',
   '%s hat %s angegriffen: Angriff %s gegen Verteidigung %s – deine Verteidigung hat gehalten. Zwei Siege in Folge nähmen die Stadt aber ein.':
-    '%s attacked %s: attack %s against defense %s – your defense held. But two wins in a row would take the city.',
+    '%s attacked %s: attack %s against defence %s – your defence held. But two wins in a row would take the city.',
   'So wehrst du dich: Zieh Armeen neben die Stadt und kaufe Macht – jede Armee daneben zählt deine Macht zur Verteidigung. Oder flankiere den Angreifer und zerstöre ihn.':
-    'How to fight back: move armies next to the city and buy power – each army next to it adds your power to the defense. Or flank the attacker and destroy it.',
+    'How to fight back: move armies next to the city and buy power – each army next to it adds your power to the defence. Or flank the attacker and destroy it.',
   '%s hat deine Armee flankiert – von zwei Seiten zugleich.': '%s flanked your army – from two sides at once.',
   'Die Macht von %s (%s) war größer als deine (%s), deshalb ist deine Armee zerstört.':
     'The power of %s (%s) was greater than yours (%s), so your army was destroyed.',
@@ -1246,7 +1183,7 @@ const UI_EN = {
   'Jede deiner Armeen greift Städte mit %s mehr an.': 'Each of your armies attacks cities with %s more.',
   'Jede deiner Städte verteidigt mit %s mehr – deine Hauptstadt mit %s.': 'Each of your cities defends with %s more – your capital with %s.',
   'In jeder deiner Städte steht eine unbewegliche Armee: Sie zählt deine Macht zur Verteidigung der Stadt und flankiert gegnerische Armeen neben ihr mit.':
-    'Each of your cities holds an immobile army: it adds your power to the city\'s defense and helps flank enemy armies next to it.',
+    'Each of your cities holds an immobile army: it adds your power to the city\'s defence and helps flank enemy armies next to it.',
   'Macht kostet %s statt %s Münzen.': 'Power costs %s instead of %s coins.',
   'Deine Armeen haben eine Kontrollzone: Eine gegnerische Armee, die ein Feld daneben betritt, muss dort für diesen Zug anhalten.':
     'Your armies have a zone of control: an enemy army that enters a tile next to one must stop there for this turn.',
@@ -1270,8 +1207,8 @@ const UI_EN = {
   'Eine eroberte Stadt verliert nur %s statt %s Bevölkerung.': 'A conquered city loses only %s instead of %s population.',
   'Einmal je Runde kannst du eine Technologie kopieren, die ein anderes Reich hat – %s (unter „Fähigkeiten“).':
     'Once per round you can copy a technology another empire has – %s (under “Abilities”).',
-  'Deine Hauptstadt bringt das Doppelte – samt ihrem Umland und den Handelsrouten.':
-    'Your capital yields double – including the tiles around it and your trade routes.',
+  'Deine Hauptstadt bringt das Doppelte – samt Umland, Handelsrouten, Ökologie, Gentechnik und beanspruchten Feldern.':
+    'Your capital yields double – including the tiles around it, trade routes, Ecology, Genetic engineering and claimed tiles.',
   'Neue Städte kosten nichts mehr für die Entfernung zur Hauptstadt.': 'New cities no longer cost anything for their distance from your capital.',
   'Für den Wirtschaftssieg reicht mehr als %s der Weltbevölkerung statt %s.':
     'The economic victory needs only more than %s of the world population instead of %s.',

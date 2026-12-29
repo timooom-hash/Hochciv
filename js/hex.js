@@ -4,8 +4,6 @@
    Würfelrichtungen wie im Regelheft: 1=rechts, 2=rechts unten, 3=links unten,
    4=links, 5=links oben, 6=rechts oben (im Uhrzeigersinn). */
 
-const DIR_NAMES = ['Osten', 'Südosten', 'Südwesten', 'Westen', 'Nordwesten', 'Nordosten'];
-
 // [dr, dc] je Richtung, getrennt für gerade/ungerade Zeilen
 const DIRS_EVEN = [[0, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0]];
 const DIRS_ODD = [[0, 1], [1, 1], [1, 0], [0, -1], [-1, 0], [-1, 1]];
@@ -73,6 +71,8 @@ function hexPoints(size) {
    edgeCost(from,to) -> Kosten (1, 0.5 mit Straße, seit v114 0.1 mit Eisenbahn – bis v113 0). Die
    Summen werden auf Millionstel gerundet: zehnmal 0.1 ist in Gleitkomma nicht genau 1, und eine
    Armee hätte danach 1,9999999… Bewegung übrig oder käme ein Feld zu kurz.
+   Solange noch Bewegung übrig ist, reicht sie für ein Nachbarfeld (v122, Anweisung des Autors) – auch 0,1 für
+   einen ganzen Schritt; verbraucht ist dann alles. `genau`: ohne das, wie bis v121 (S.altSchritt, js/analyse.js).
    Die Warteschlange ist ein binärer Heap (v77). Vorher wurde sie vor jedem Schritt ganz
    sortiert – bei Luftwaffe (Bewegung 9) über die halbe Karte gut 1 ms je Aufruf, und die
    KI fragt Reichweiten tausendfach ab. Das Ergebnis ist dasselbe: Dijkstra liefert die
@@ -81,7 +81,7 @@ function hexPoints(size) {
    Ebenso neu: passable wird je Feld nur einmal gefragt. Es liest den Spielstand, der sich
    während der Suche nicht ändert, und prüft Städte, Armeen und Kontrollzonen – bis zu
    sechsmal dieselbe Antwort für dasselbe Feld war der größere Teil der Rechenzeit. */
-function reachable(startR, startC, budget, passable0, edgeCost) {
+function reachable(startR, startC, budget, passable0, edgeCost, genau) {
   const known = new Map();
   const passable = (r, c) => {
     const k = key(r, c);
@@ -122,13 +122,13 @@ function reachable(startR, startC, budget, passable0, edgeCost) {
     const k0 = key(r, c);
     const d = dist.get(k0);
     if (dq > d + 1e-9) continue;                       // veralteter Eintrag
-    if (d > budget) continue;
+    if (genau ? d > budget : d >= budget) continue;    // nichts mehr übrig
     if (stopped.has(k0) && k0 !== start) continue;
     for (const [nr, nc] of neighbors(r, c)) {
       const p = passable(nr, nc);
       if (!p) continue;
-      const nd = Math.round((d + edgeCost(r, c, nr, nc)) * 1e6) / 1e6;
-      if (nd > budget + 1e-9) continue;
+      let nd = Math.round((d + edgeCost(r, c, nr, nc)) * 1e6) / 1e6;
+      if (nd > budget + 1e-9) { if (genau) continue; nd = budget; }
       const k = key(nr, nc);
       if (!dist.has(k) || nd < dist.get(k) - 1e-9) {
         dist.set(k, nd);

@@ -28,6 +28,9 @@ const HIST_AKTIONEN = ['doResearch', 'useFreeTech', 'useFreePick', 'useBackPick'
 const HIST_ROH = {};          // die Funktionen selbst – Nachspielen ruft sie ohne Hülle
 let HIST_ZIEL = null;         // der Spielstand, der aufgezeichnet wird
 let HIST_TIEFE = 0;           // > 0: wir sind schon in einer Aktion
+/* Vor jeder Aktion der laufenden Partie gefragt (v123, „Rückgängig" im Tutorial – js/ui/lehrgang.js): (S, Name) => null
+   oder eine Funktion, die gerufen wird, wenn die Aktion etwas getan hat */
+let HIST_DAVOR = null;
 let AN = null;                // das offene Analysebrett
 
 const anAktiv = () => !!AN;
@@ -68,15 +71,17 @@ function histHuelle(name, roh) {
     const brett = AN && X === AN.S && !AN.still;
     if (HIST_TIEFE > 0 || !X || (X !== HIST_ZIEL && !brett) || X.kiSim) return roh.apply(this, arguments);
     const args = Array.prototype.slice.call(arguments, 1).map(a => histArgAus(X, a));
-    const vor = { seq: X.logSeq || 0, r: X.round, pi: X.cur };
+    const vor = { seq: X.logSeq || 0, r: X.round, pi: X.cur }, merken = !brett && HIST_DAVOR ? HIST_DAVOR(X, name) : null;
     if (!brett && !X.hist) histStart(X);
     HIST_TIEFE++;
     let r;
     try { r = roh.apply(this, arguments); } finally { HIST_TIEFE--; }
     if (histGetan(name, r)) {
       const act = { f: name, a: args };
+      if (name === 'botTurn') act.v = 122;
       if (brett) anAufgenommen(act, vor);
       else X.hist.acts.push(act);
+      if (merken) merken();
     }
     return r;
   };
@@ -88,9 +93,14 @@ for (const n of HIST_AKTIONEN) {
   HIST_ROH[n] = roh;
   globalThis[n] = histHuelle(n, roh);
 }
+/* Ein Bot-Zug ist EINE Aktion und wird beim Nachspielen neu gerechnet – mit den Regeln, unter denen er gezogen
+   wurde: Seit v122 reicht Restbewegung immer für ein Nachbarfeld (reachable, js/hex.js); ein früherer Zug (ohne
+   `v`) bekommt die alte Regel (S.altSchritt, js/bots.js). Alle übrigen Aktionen tragen ihr Ziel selbst. */
 function histNachspielen(S, act) {
   HIST_TIEFE++;
-  try { return HIST_ROH[act.f].apply(null, [S].concat(act.a.map(a => histArgEin(S, a)))); } finally { HIST_TIEFE--; }
+  if (act.f === 'botTurn' && !act.v) S.altSchritt = true;
+  try { return HIST_ROH[act.f].apply(null, [S].concat(act.a.map(a => histArgEin(S, a)))); }
+  finally { HIST_TIEFE--; delete S.altSchritt; }
 }
 /* Vor v120 musste niemand sein Nahrungsdefizit decken, und eine Deckung vom vorigen Zug ließ sich
    zurücknehmen. Eine Aufzeichnung von damals enthält womöglich beides – nachgespielt wird sie deshalb ohne
