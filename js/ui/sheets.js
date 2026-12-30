@@ -248,6 +248,7 @@ function abilSheet(oben) {
     const text = r.done ? satz(r) : commonReason(r.why) || T('Nicht möglich.');
     if (text) toast(text);
     abilSheet();
+    bwBlattWeg();                         // die Peitschen (v125) sollen nicht hinter dem Blatt knallen
   };
   const gewachsen = x => x.done === x.of ? '' : T('Gewachsen: %s von %s Städten.', x.done, x.of);
   const staedte = n => n === 1 ? T('1 Stadt') : T('%s Städte', n);
@@ -324,7 +325,7 @@ function abilSheet(oben) {
     const r = { done: st.length - why.length, of: st.length, why };
     knopf('In allen Städten opfern', 'opfern', T('In allen Städten opfern'),
       sammelSub(r, r.done ? T('je 1 Bevölkerung') : ''), r.done ? '+' + r.done * SLAVERY_COINS + yIcon(2) : '—',
-      alle(() => sacrificeAll(S, pi), x => T('Geopfert: %s Bevölkerung, +%s Münzen.', x.done, x.done * SLAVERY_COINS)),
+      alle(() => mitBewegung(() => sacrificeAll(S, pi)), x => T('Geopfert: %s Bevölkerung, +%s Münzen.', x.done, x.done * SLAVERY_COINS)),
       !r.done);
   }
 

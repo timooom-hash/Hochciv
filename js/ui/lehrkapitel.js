@@ -107,12 +107,13 @@ function lehrFenster1() {
   });
   schritt(1, T('Ab dem nächsten Zug bringt auch sie den Ertrag ihrer sechs Felder.'), lfUeber(platz, 74), (grund, e) => {
     lfKarte(grund, A); lfZeichen(grund, umHeim)();
-    const danach = lfKarte(e, B), alt = lfZeichen(e, umHeim), neu = lfZeichen(e, umPlatz), welle = lfRing(e, ich.color), [x, y] = lfOrt(...platz);
+    const lauf = { liste: bwListe(A, B, 0, 800, 200), setzer: [] };      // die Stadt steht, dann wächst ihre Grenze
+    const danach = lfKarte(e, B, { lauf }), alt = lfZeichen(e, umHeim), neu = lfZeichen(e, umPlatz), [x, y] = lfOrt(...platz);
     const minus = lfDing(e, g => fxWert(g, 0, 5, '−' + preis, 1, { gr: 17, farbe: LF_ROT }));
     alt();
     return [1900, t => {
-      lfDeckkraft(danach, lfTeil(t, 200, 450));
-      welle(x, y, lfTeil(t, 250, 800), 0.7, 1.6);
+      lfDeckkraft(danach, t < 200 ? 0 : 1);
+      lauf.setzer.forEach(f => f(t));
       lfSchwebt(minus, t, 250, x, y - 24, 12);
       neu(t, 1100);
     }];

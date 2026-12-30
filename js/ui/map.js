@@ -389,10 +389,15 @@ function riverLines(g, rows) {
    Lage sind ein Pfad, damit keine Fugen entstehen; das Verblassen sind GRENZE_LAGEN hauchdünne Lagen übereinander,
    jede etwas weniger tief. */
 const GRENZE_FEST = 4.5, GRENZE_TIEF = 13, GRENZE_LAGEN = 10, GRENZE_HAUCH = 0.075;
-function reichsGrenze(g, S2, pi) {
-  const own = controlledTiles(S2, pi), v = hexPoints(HEX), mitte = [0, 0], kanten = [];
+// Was einem Reich gehört, als Felder: sein kontrolliertes Gebiet und die Städte selbst
+function reichsGebiet(S2, pi) {
+  const own = controlledTiles(S2, pi);
   citiesOf(S2, pi).forEach(ct => own.add(key(ct.r, ct.c)));
-  const z = n => Math.round(n * 10) / 10;
+  return own;
+}
+// Die Kanten dieser Felder nach außen – `k`: ihr Feld, `d`: die Richtung, in der es endet; dazu Lage und Ecken des Trapezes
+function grenzKanten(own) {
+  const v = hexPoints(HEX), mitte = [0, 0], kanten = [];
   for (const k of own) {
     const [r, c] = unkey(k), [x, y] = hexCenter(r, c, HEX);
     const fremd = [0, 1, 2, 3, 4, 5].map(d => !own.has(key(...neighbor(r, c, d))));
@@ -400,21 +405,38 @@ function reichsGrenze(g, S2, pi) {
       if (!fremd[d]) continue;
       const a = v[(d + 1) % 6], b = v[(d + 2) % 6];
       const zuA = fremd[(d + 5) % 6] ? mitte : v[d], zuB = fremd[(d + 1) % 6] ? mitte : v[(d + 3) % 6];
-      kanten.push({ aussen: `M${z(x + a[0])},${z(y + a[1])}L${z(x + b[0])},${z(y + b[1])}L`,
-        ax: x + a[0], ay: y + a[1], adx: zuA[0] - a[0], ady: zuA[1] - a[1],
+      kanten.push({ k, d, ax: x + a[0], ay: y + a[1], adx: zuA[0] - a[0], ady: zuA[1] - a[1],
         bx: x + b[0], by: y + b[1], bdx: zuB[0] - b[0], bdy: zuB[1] - b[1] });
     }
   }
-  if (!kanten.length) return;
-  for (let lage = GRENZE_LAGEN; lage >= 0; lage--) {
-    const tief = GRENZE_FEST + (GRENZE_TIEF - GRENZE_FEST) * lage / GRENZE_LAGEN;
-    const f = tief / (HEX * Math.sin(Math.PI / 3));      // so weit die Ecke entlang, bis `tief` quer zur Kante erreicht ist
-    g.appendChild(svgEl('path', {
-      d: kanten.map(e => e.aussen + z(e.bx + e.bdx * f) + ',' + z(e.by + e.bdy * f) + 'L' + z(e.ax + e.adx * f) + ',' + z(e.ay + e.ady * f) + 'Z').join(''),
+  return kanten;
+}
+/* Eine Lage des Bands als ein Pfad. `um` { x, y, s }: das Gebiet erst auf das s-Fache um (x, y) gewachsen (v125,
+   js/ui/bewegung.js) – das Band ist dabei so breit wie sonst, nur nie tiefer als bis zur Mitte der noch kleinen Felder. */
+function grenzPfad(kanten, lage, um) {
+  const z = n => Math.round(n * 10) / 10;
+  const tief = GRENZE_FEST + (GRENZE_TIEF - GRENZE_FEST) * lage / GRENZE_LAGEN;
+  let f = tief / (HEX * Math.sin(Math.PI / 3));          // so weit die Ecke entlang, bis `tief` quer zur Kante erreicht ist
+  if (um) f = Math.min(f, um.s);
+  return kanten.map(e => {
+    const [ax, ay, bx, by] = um ? [um.x + (e.ax - um.x) * um.s, um.y + (e.ay - um.y) * um.s, um.x + (e.bx - um.x) * um.s, um.y + (e.by - um.y) * um.s]
+      : [e.ax, e.ay, e.bx, e.by];
+    return `M${z(ax)},${z(ay)}L${z(bx)},${z(by)}L` + z(bx + e.bdx * f) + ',' + z(by + e.bdy * f) + 'L' + z(ax + e.adx * f) + ',' + z(ay + e.ady * f) + 'Z';
+  }).join('');
+}
+// Das Band in der Farbe des Reichs; zurück kommt, womit es sich neu setzen lässt (`um` wie bei grenzPfad)
+function grenzBand(g, kanten, S2, pi) {
+  const lagen = [];
+  if (kanten.length) for (let lage = GRENZE_LAGEN; lage >= 0; lage--) {
+    const el = g.appendChild(svgEl('path', {
+      d: grenzPfad(kanten, lage),
       fill: civOf(S2.players[pi]).color, 'fill-opacity': lage ? GRENZE_HAUCH : 1, 'pointer-events': 'none', 'data-reich': pi,
     }));
+    lagen.push([el, lage]);
   }
+  return um => lagen.forEach(([el, lage]) => el.setAttribute('d', grenzPfad(kanten, lage, um)));
 }
+function reichsGrenze(g, S2, pi) { grenzBand(g, grenzKanten(reichsGebiet(S2, pi)), S2, pi); }
 /* Stadtscheibe (v109, Anweisung des Autors): das Beige mit einem Hauch der Reichsfarbe – knapp
    ein Fünftel. Die Bevölkerung steht darauf in der vollen Farbe und bleibt lesbar; bis v108 war
    jede Scheibe gleich beige. Reichsfarben sind #rrggbb (data/civs.json, ein Test prüft es). */
@@ -426,9 +448,13 @@ function farbHauch(grund, col, anteil) {
   const a = rgb(grund), b = rgb(col);
   return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * anteil).toString(16).padStart(2, '0')).join('');
 }
+/* `opts.lauf` (v125): was sich gerade auf der Karte bewegt – gezeichnet hier an seiner Stelle in der Reihenfolge,
+   bewegt von der Uhr in js/ui/bewegung.js (bwSpielen). */
 function drawMap(svg, map, opts) {
   opts = opts || {};
   svg.innerHTML = '';
+  const lauf = opts.state && opts.lauf || null;
+  if (lauf) lauf.setzer = [];
   const rows = map.rows, R = rows.length, C = Math.max(...rows.map(r => r.length));
   const w = Math.sqrt(3) * HEX * (C + 1), h = HEX * 1.5 * R + HEX * 0.5;
   const world = svgEl('g', { id: 'world' });
@@ -496,8 +522,8 @@ function drawMap(svg, map, opts) {
         }));
       }
     }
-    // 3 Reichsgrenzen – jede auf ihrer Seite (v122)
-    S2.players.forEach((p, i) => { if (!p.dead) reichsGrenze(world, S2, i); });
+    // 3 Reichsgrenzen – jede auf ihrer Seite (v122); an der gerade etwas wächst, zeichnet bwGrenze (v125)
+    S2.players.forEach((p, i) => { if (!p.dead && !(lauf && bwGrenze(world, S2, i, lauf))) reichsGrenze(world, S2, i); });
     // 3b Erträge je Feld und Gründungsmodus (v75) – unter den Einheiten, damit Städte und
     // Armeen lesbar bleiben; das Abblenden legt sich auch über die Chips
     if (opts.yields != null) yieldChips(world, S2, opts.yields);
@@ -506,31 +532,15 @@ function drawMap(svg, map, opts) {
     markHexes(opts.highlight, 'reach');
     // 4b Hervorhebung des Ersten Spiels: goldener Rahmen um die Felder, um die es gerade geht
     markHexes(opts.tutHl, 'tut');
-    // 4b' Szene eines KI- oder Bot-Zugs (v94): dieselben goldenen Felder, unter den Figuren
-    if (opts.anim) markHexes(opts.anim.felder, 'tut');
+    // 4b' Szene eines KI- oder Bot-Zugs (v94): dieselben goldenen Felder, unter den Figuren – nicht, wo eine Grenze
+    // wächst (v125): die sagt selbst, wo etwas geschieht, und das Gold läge auf ihr
+    if (opts.anim) markHexes(opts.anim.felder.filter(f => !bwWaechst(lauf, f)), 'tut');
     // 4c Machtringe der Armeen, unter dem Armeesymbol
     if (opts.power) powerRings(world, S2, opts.power, 'armee');
-    // 5 Armeen – die gerade ziehen (v94), zeichnet animMarks gleitend
-    const gleiten = new Set(opts.anim ? opts.anim.zuege.map(z => z.id) : []);
-    S2.armies.forEach(a => {
-      if (gleiten.has(a.id)) return;
-      const [x, y] = hexCenter(a.r, a.c, HEX);
-      const civ = civOf(S2.players[a.owner]);
-      // Symbol zweimal: erst als heller Umriss, dann gefüllt – so bleibt es auf
-      // jedem Gelände lesbar, ohne wie eine Stadt (Kreis) auszusehen.
-      for (const halo of [true, false]) {
-        const t = svgEl('text', {
-          x, y: y + 8, 'text-anchor': 'middle', 'font-size': 25,
-          fill: halo ? 'none' : civ.color, stroke: halo ? '#f7f1e0' : 'none',
-          'stroke-width': halo ? 5 : 0, 'stroke-linejoin': 'round', 'pointer-events': 'none'
-        });
-        t.textContent = SYM[civ.sym]; world.appendChild(t);
-      }
-      if (a.owner === (opts.turn ?? -1) && a.mp > 0)      // eigene, noch bewegliche Armee
-        world.appendChild(svgEl('circle', {
-          cx: x, cy: y + 15, r: 3, fill: civ.color, 'pointer-events': 'none'
-        }));
-    });
+    // 5 Armeen – die gerade ziehen, bewegt bwArmeen (v125), unter den Städten wie die übrigen
+    const zieht = new Set(lauf ? lauf.liste.filter(e => e.art === 'zug').map(e => e.id) : []), turn = opts.turn ?? -1;
+    S2.armies.forEach(a => { if (!zieht.has(a.id)) armeeMarke(world, S2, a, ...hexCenter(a.r, a.c, HEX), turn); });
+    if (lauf) bwArmeen(world, S2, lauf, turn, false);
     // 5b Machtringe der Städte – außen um die Stadtscheibe, Wunder darüber
     if (opts.power) powerRings(world, S2, opts.power, 'stadt');
     // 6 Städte: in der Scheibe die Bevölkerung als Zahl, in der Farbe des Reichs (v84,
@@ -540,7 +550,8 @@ function drawMap(svg, map, opts) {
     S2.cities.forEach(ct => {
       const [x, y] = hexCenter(ct.r, ct.c, HEX);
       const civ = civOf(S2.players[ct.owner]);
-      world.appendChild(svgEl('circle', {
+      const g = lauf ? bwStadt(world, ct, lauf) : world;           // zuckt unter der Peitsche (v125)
+      g.appendChild(svgEl('circle', {
         cx: x, cy: y, r: 15, fill: cityFill(civ.color), stroke: ct.cap ? '#2a2721' : civ.color,
         'stroke-width': ct.cap ? 3.5 : 2.4, 'pointer-events': 'none'
       }));
@@ -550,9 +561,9 @@ function drawMap(svg, map, opts) {
         'font-size': lang > 2 ? 13 : lang > 1 ? 17 : 20, 'font-weight': 700,
         fill: civ.color, 'pointer-events': 'none', 'data-pop': n,
       });
-      t.textContent = n; world.appendChild(t);
-      wonderMarks(world, S2, ct, x, y);
-      siegeMarks(world, S2, ct, x, y);
+      t.textContent = n; g.appendChild(t);
+      wonderMarks(g, S2, ct, x, y);
+      siegeMarks(g, S2, ct, x, y);
     });
     // 6a Stadtnamen (v115) – über Städten und Armeen, abschaltbar im Spielmenü
     if (opts.names !== false && typeof prefs === 'object' && prefs.names !== false)
@@ -578,11 +589,31 @@ function drawMap(svg, map, opts) {
   if (opts.state) orphanMarks(world, opts.state);
   // 6b Kampf nachspielen (v90): Kampffeld, Angreiferfelder, beide Machtwerte – über allem
   if (opts.fight && opts.state) fightMarks(world, opts.state, opts.fight, w, h);
-  // 6c Szene eines KI- oder Bot-Zugs (v94): Züge, Ringe, +1/−1 – über allem
+  // 6c Armeen, die gerade eine Stadt überfliegen (v125)
+  if (lauf) bwArmeen(world, opts.state, lauf, opts.turn ?? -1, true);
+  // 6d Szene eines KI- oder Bot-Zugs (v94): Ringe, +1/−1 – über allem
   if (opts.anim && opts.state) animMarks(world, opts.state, opts.anim);
   // 7 Auswahl
   if (opts.sel) markHexes([opts.sel], 'sel');
+  // 8 Fahnen und Peitschen (v125)
+  if (lauf) bwOben(world, lauf);
   return world;
+}
+/* Eine Armee mit der Mitte bei (x, y): das Symbol zweimal, erst als heller Umriss, dann gefüllt – so bleibt es auf
+   jedem Gelände lesbar, ohne wie eine Stadt (Kreis) auszusehen. Eine eigene des Reichs am Zug (`turn`), die noch
+   ziehen kann, trägt darunter einen Punkt. */
+function armeeMarke(g, S2, a, x, y, turn) {
+  const civ = civOf(S2.players[a.owner]);
+  for (const halo of [true, false]) {
+    const t = svgEl('text', {
+      x, y: y + 8, 'text-anchor': 'middle', 'font-size': 25,
+      fill: halo ? 'none' : civ.color, stroke: halo ? '#f7f1e0' : 'none',
+      'stroke-width': halo ? 5 : 0, 'stroke-linejoin': 'round', 'pointer-events': 'none'
+    });
+    t.textContent = SYM[civ.sym]; g.appendChild(t);
+  }
+  if (a.owner === turn && a.mp > 0)
+    g.appendChild(svgEl('circle', { cx: x, cy: y + 15, r: 3, fill: civ.color, 'pointer-events': 'none' }));
 }
 
 /* Ein Kampf auf der Karte (v90): das Kampffeld golden, die Felder des Angreifers in seiner

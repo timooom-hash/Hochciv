@@ -85,6 +85,7 @@ function sheet(html, opts) {
   vsWeg();
   $('sheet-body').innerHTML = html;
   ui.blatt = (opts && opts.neu) || null;
+  bwBlattDa();                          // war es gerade ausgewichen (v125), steht es wieder
   $('sheet').classList.add('open');
   $('sheet').classList.toggle('zwang', !!(opts && opts.zwang));
   // Neu gezeigt: kurz keine Tipps – außer auf den Knopf, dessen Tipp gerade neu zeichnet
@@ -98,6 +99,7 @@ function closeSheet() {
   if (ui.botLock) return;
   vsWeg();
   ui.blatt = null;
+  bwBlattDa();
   $('sheet').classList.remove('open'); lockBar();
   if (ui.powerView) { ui.powerView = false; if (S) redraw(); }
   if (typeof lehrPruefen === 'function') lehrPruefen();             // Erstes Spiel (v117)

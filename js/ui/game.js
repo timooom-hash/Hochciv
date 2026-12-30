@@ -12,19 +12,23 @@ function redraw() {
   if (!human && ui.mode === 'found') ui.mode = null;     // Gründen gibt es nur im eigenen Zug
   const highlight = ui.army ? [...armyReach(S, ui.army).keys()].map(unkey) : [];
   const gruenden = ui.mode === 'found';
+  const lauf = bwLauf();                                 // was sich nach einer eigenen Aktion noch bewegt (v125)
   // Während ein Kampf nachgespielt wird (v90), bleibt dessen Bild stehen – ein Neuzeichnen
   // zwischendurch (etwa nach einem Popup) zeigte sonst schon den Stand nach allen Kämpfen.
   // Ebenso die Szene eines KI- oder Bot-Zugs (v94).
   if (ui.anim && ui.anim.i < ui.anim.szenen.length) animDraw();
   else if (ui.combat && ui.combat.i < ui.combat.kaempfe.length) combatDraw();
-  else drawMap($('map'), S.map, {
-    state: S, sel: ui.sel, highlight,
-    turn: isAuto(p) ? -1 : S.cur,
-    // Erträge je Feld nur im Gründungsmodus – den gibt es nur im eigenen Zug (v87)
-    yields: gruenden ? S.cur : null,
-    found: gruenden ? S.cur : null,
-    power: ui.powerView ? powerView(S) : null,
-  });
+  else {
+    drawMap($('map'), S.map, {
+      state: S, sel: ui.sel, highlight, lauf,
+      turn: isAuto(p) ? -1 : S.cur,
+      // Erträge je Feld nur im Gründungsmodus – den gibt es nur im eigenen Zug (v87)
+      yields: gruenden ? S.cur : null,
+      found: gruenden ? S.cur : null,
+      power: ui.powerView ? powerView(S) : null,
+    });
+    bwSpielen(lauf);
+  }
   $('a-found').classList.toggle('on', gruenden);
   $('hud-sym').textContent = SYM[civ.sym];
   $('hud-sym').style.borderColor = civ.color;
@@ -142,7 +146,7 @@ function tapHex(r, c) {
   }
   if (ui.army) {
     const army = ui.army;
-    const e = moveArmy(S, army, r, c);
+    const e = mitBewegung(() => moveArmy(S, army, r, c));      // sie zieht ihren Weg entlang (v125)
     if (e) { toast(e); } else {
       ui.army = null; ui.sel = [r, c]; redraw();
       // v80: wer in eine Kontrollzone zieht, hält an – das soll man sehen, nicht nur im Protokoll lesen
@@ -223,6 +227,7 @@ function openTile(r, c) {
     const e = fn();
     if (e) toast(e); else redraw();
     openTile(r, c);
+    bwBlattWeg();                       // die Peitsche (v125) soll nicht hinter dem Blatt knallen
   };
   let head = '';
   if (city) {
@@ -261,7 +266,7 @@ function openTile(r, c) {
           available(S, pi, 'coins', payOpts(S, pi)) < ac || !!armyAt(S, r, c));
       if (slaveryUsable(p))
         btn('Bevölkerung opfern', city.sacrificed === S.round ? T('diese Runde schon geopfert') : '', '+' + SLAVERY_COINS + yIcon(2),
-          act(() => sacrifice(S, pi, city)),
+          act(() => mitBewegung(() => sacrifice(S, pi, city))),
           city.pop < 2 || city.sacrificed === S.round);
       /* Armee in der Stadt: derselbe Knopf wie auf freiem Feld (v103, Anweisung des Autors – bis
          v102 „Armee hier bewegen" und „Diese Armee bewegen"). Dass sie noch hinaus muss, sagt das
@@ -287,7 +292,7 @@ function openTile(r, c) {
       const cost = foundCost(S, pi, r, c), platz = !foundSiteError(S, pi, r, c), err = canFound(S, pi, r, c);
       btn('Stadt gründen', '', !platz || cost === Infinity ? '—' : err ? `<span class="knapp">${cost}${yIcon(1)}</span>` : costText({ food: cost }, cost + yIcon(1)),
         () => {
-          const e = foundCity(S, pi, r, c);
+          const e = mitBewegung(() => foundCity(S, pi, r, c));      // ihre Grenze wächst (v125)
           if (e) return toast(e);
           ui.mode = null;
           closeSheet(); redraw();
@@ -301,7 +306,12 @@ function openTile(r, c) {
       const owned = S.players.some((_, i) => controlledTiles(S, i).has(key(r, c)));
       const offen = claimsLeft(S, pi);
       btn('Feld beanspruchen', owned ? T('nur herrenlose Felder') : '', pips(offen, claimMax(S, pi)),
-        act(() => claimTile(S, pi, r, c)), owned || !offen);
+        () => {
+          const e = mitBewegung(() => claimTile(S, pi, r, c));
+          if (e) toast(e); else redraw();
+          // wie beim Gründen: Wächst die Grenze (v125), macht das Blatt die Karte dafür frei
+          if (!e && bwLauf()) closeSheet(); else openTile(r, c);
+        }, owned || !offen);
     }
   }
   if (has(p, 'atomwaffen')) {

@@ -50,10 +50,10 @@ function lfKampf(X) {
 /* ------------------------------------------------------------------ Zeichnen
    `p`: wohin. Was sich bewegt, gibt eine Funktion zurück, die es je Bild neu setzt. */
 /* Die Karte zu diesem Stand; `ohne`: Armeen, die das Bild selbst bewegt, `reichweite`: Felder, die eine Armee erreicht,
-   `gruenden`: wie nach „Stadt gründen" */
-function lfKarte(p, X, { ohne = [], reichweite = null, gruenden = false } = {}) {
+   `gruenden`: wie nach „Stadt gründen", `lauf`: was sich wie im Spiel auf ihr bewegt (js/ui/bewegung.js), gesetzt vom Schritt */
+function lfKarte(p, X, { ohne = [], reichweite = null, gruenden = false, lauf = null } = {}) {
   const blatt = svgEl('svg'), Y = Object.assign({}, X, { armies: X.armies.filter(a => !ohne.includes(a.id)) });
-  drawMap(blatt, X.map, Object.assign({ state: Y, names: false, highlight: reichweite }, gruenden ? { yields: 0, found: 0 } : null));
+  drawMap(blatt, X.map, Object.assign({ state: Y, names: false, highlight: reichweite, lauf }, gruenden ? { yields: 0, found: 0 } : null));
   const g = blatt.firstChild;
   g.removeAttribute('id');
   g.setAttribute('transform', `translate(${-LF_X0},${-LF_Y0})`);
@@ -236,7 +236,7 @@ function lfWeg(orte, ausStadt) {
     return [hier, i === 0 && f <= rand ? [] : [start].concat(orte.slice(1, i + 1), [hier])];
   };
 }
-/* Eine Armee zieht über `felder` (das erste ist ihr Start), `je` ms je Feld, mit der Spur des Nachspielens (animMarks).
+/* Eine Armee zieht über `felder` (das erste ist ihr Start), `je` ms je Feld, mit der Spur des Nachspielens (bwArmeen).
    `ab`: so hoch über der Stadtscheibe steht sie, wenn sie gerade gebaut ist – ihre Spur beginnt dann am Rand der
    Scheibe; `zahlen`: die Felder zählen mit. */
 function lfZug(e, civ, felder, t0, je, { ab = 0, zahlen = false } = {}) {

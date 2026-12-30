@@ -74,6 +74,7 @@ function combatDraw() {
     state: Object.assign({}, S, f.snap), turn: -1,
     fight: Object.assign({ caption: combatCaption(f) }, f),
   });
+  bwSpielen(null);
 }
 function combatNext() {
   const k = ui.combat;
@@ -119,7 +120,7 @@ function combatCaption(f) {
 function animAn() { return prefs.anim !== 'aus' && ANIM_MS > 0; }
 // Die alte Fassung (Blatt mit „Weiter") – nach der Einstellung „Keine"
 const animBlatt = () => prefs.anim === 'aus';
-/* Takt je Szene = ANIM_MS × Faktor (gezogene Armeen das 1,4-Fache). Langsam (v95, Wunsch des
+/* Takt je Szene = ANIM_MS × Faktor (gezogene Armeen das 1,4-Fache, seit v125 sonst nach dem, was sich bewegt). Langsam (v95, Wunsch des
    Autors: „etwa um die Hälfte langsamer"): 1,5, gleich für jede Szene. Schnell: der Takt von
    v94 – bis 7 Szenen 1, bei längeren Zügen kürzer, höchstens bis auf 0,6. */
 const animFaktor = n => prefs.anim === 'schnell' ? Math.min(1, Math.max(0.6, 7 / n)) : 1.5;
@@ -135,11 +136,12 @@ function animFrame() {
   const a = ui.anim;
   if (!a) return;
   if (a.i >= a.szenen.length) return endAnim();
+  const s = a.szenen[a.i];
+  s.lauf = bwSzene(s);                  // was sich in ihr bewegt, ab jetzt (v125, js/ui/bewegung.js)
   animDraw();
   animCaption();
-  // Züge brauchen etwas länger: erst gleiten, dann stehen
-  const s = a.szenen[a.i];
-  let ms = Math.round(ANIM_MS * s.tempo * (s.zuege.length ? 1.4 : 1));
+  // Züge brauchen etwas länger: erst gleiten, dann stehen – seit v125 so auch, wo eine Grenze wächst oder ein Weg weit ist
+  let ms = Math.round(ANIM_MS * s.tempo * Math.max(s.zuege.length ? 1.4 : 1, s.lauf.liste.length ? bwDauer(s.lauf) + 0.2 : 0));
   ms = Math.max(ms, forschSzene(s));    // v116: eine Forschung zeigt ihr Popup, die Szene wartet darauf
   animVorrat(hudStand(), ms);           // der laufende Stand in der Kopfzeile (v96)
   a.timer = setTimeout(animNext, ms);
@@ -168,7 +170,8 @@ function animVorrat(kopf, ms) {
 }
 function animDraw() {
   const a = ui.anim, s = a.szenen[a.i];
-  drawMap($('map'), S.map, { state: Object.assign({}, S, s.bild || s.nach), turn: -1, anim: s });
+  drawMap($('map'), S.map, { state: Object.assign({}, S, s.bild || s.nach), turn: -1, anim: s, lauf: s.lauf });
+  bwSpielen(s.lauf);
 }
 function animNext() {
   const a = ui.anim;
@@ -206,43 +209,16 @@ function animCaption() {
   t.classList.add('unten', 'anim', 'show');
 }
 /* Eine Szene auf der Karte (v94). Die Felder sind schon golden (drawMap, unter den Figuren);
-   hier darüber: gezogene Armeen gleiten vom Feld davor aufs neue, eine gestrichelte Spur in
-   der Farbe des Reichs bleibt stehen; um Neues (Stadt, Armee, Wunder) ein Ring, der sich
-   weitet; an Städten, die gewachsen sind oder geopfert haben, +1 bzw. −1. Bewegung über SMIL
-   (<animate>, <animateTransform>) – wer reduzierte Bewegung eingestellt hat, sieht gleich das
-   Ende. */
+   hier darüber: um Neues (Stadt, Armee, Wunder) ein Ring, der sich weitet; an Städten, die gewachsen
+   sind oder geopfert haben, +1 bzw. −1. Bewegung über SMIL (<animate>) – wer reduzierte Bewegung
+   eingestellt hat, sieht gleich das Ende. Armeen ziehen, Grenzen wachsen und Peitschen knallen seit
+   v125 in js/ui/bewegung.js, in den Szenen wie bei eigenen Aktionen; wo eine Grenze wächst, braucht es
+   keinen Ring. */
 function animMarks(world, S2, s) {
   const ohne = { 'pointer-events': 'none' };
   const still = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const farbe = pi => civOf(S2.players[pi]).color;
-  const dauer = Math.max(200, Math.round(ANIM_MS * 0.6 * (s.tempo || 1))) + 'ms';
-  s.zuege.forEach(z => {
-    const [x0, y0] = hexCenter(z.von[0], z.von[1], HEX), [x1, y1] = hexCenter(z.nach[0], z.nach[1], HEX);
-    world.appendChild(svgEl('line', Object.assign({
-      x1: x0, y1: y0, x2: x1, y2: y1, stroke: farbe(z.owner), 'stroke-width': 3.5, 'stroke-dasharray': '6 5',
-      'stroke-linecap': 'round', opacity: 0.85, class: 'anim-spur',
-    }, ohne)));
-    // die Armee selbst: am Ziel gezeichnet, gleitet aber vom Feld davor dorthin
-    const g = svgEl('g', Object.assign({ transform: `translate(${x1},${y1})`, class: 'anim-armee' }, ohne));
-    for (const halo of [true, false]) {
-      const t = svgEl('text', {
-        x: 0, y: 8, 'text-anchor': 'middle', 'font-size': 25,
-        fill: halo ? 'none' : farbe(z.owner), stroke: halo ? '#f7f1e0' : 'none',
-        'stroke-width': halo ? 5 : 0, 'stroke-linejoin': 'round',
-      });
-      t.textContent = SYM[civOf(S2.players[z.owner]).sym]; g.appendChild(t);
-    }
-    const gleiten = still ? null : svgEl('animateTransform', {
-      attributeName: 'transform', type: 'translate', from: `${x0} ${y0}`, to: `${x1} ${y1}`,
-      dur: dauer, fill: 'freeze', calcMode: 'spline', keyTimes: '0;1', keySplines: '.4 0 .2 1', begin: 'indefinite',
-    });
-    if (gleiten) g.appendChild(gleiten);
-    world.appendChild(g);
-    // Die Uhr des SVG läuft seit dem Laden der Seite (drawMap leert es nur) – ohne eigenen Start
-    // wäre ein einmaliges Gleiten längst vorbei und die Armee stünde gleich am Ziel
-    if (gleiten && typeof gleiten.beginElement === 'function') gleiten.beginElement();
-  });
-  s.ringe.forEach(([r, c]) => {
+  s.ringe.filter(f => !bwWaechst(s.lauf, f)).forEach(([r, c]) => {
     const [x, y] = hexCenter(r, c, HEX);
     const ring = svgEl('circle', Object.assign({
       cx: x, cy: y, r: 19, fill: 'none', stroke: farbe(s.pi), 'stroke-width': 3, class: 'anim-ring',
@@ -323,7 +299,7 @@ function endHumanTurn() {
     return endTurnAsk(warn, rest);
   }
   if ($('end-ok') && $('overlay').classList.contains('show')) closeModal();
-  ui.confirmedEnd = false; ui.army = null; ui.sel = null; ui.mode = null;
+  ui.confirmedEnd = false; ui.army = null; ui.sel = null; ui.mode = null; ui.lauf = null;
   closeSheet();
   const sinceSeq = S.logSeq || 0;
   const kaempfe = [];
