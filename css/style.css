@@ -216,6 +216,8 @@ body.blocked .actionbar{pointer-events:none;opacity:.4}
   /* geschlossen wirklich weg: sonst lugt ein leerer Kasten über der Aktionsleiste hervor */
   visibility:hidden;transition:transform .18s ease, visibility 0s linear .18s}
 .sheet.open{transform:none;visibility:visible;transition:transform .18s ease}
+/* Es weicht aus, solange unter ihm etwas auf der Karte geschieht (v125, bwBlattWeg in js/ui/bewegung.js) */
+.sheet.open.weg{transform:translateY(130%);visibility:hidden;transition:transform .18s ease, visibility 0s linear .18s}
 .sheet-grip{width:44px;height:5px;background:var(--rule);border-radius:3px;margin:4px auto 10px;cursor:pointer}
 .sheet-grip::before{content:"";position:absolute;left:0;right:0;top:0;height:26px}
 .sheet-close{position:absolute;top:6px;right:8px;width:32px;height:32px;border:0;background:none;
