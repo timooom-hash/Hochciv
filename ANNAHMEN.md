@@ -5128,8 +5128,8 @@ höchstens 4. Ohne die beiden Zusammenfassungen waren es bei der KI 5, 12 und 24
 gleiten, dann stehen); ein Zug mit mehr als 7 Szenen läuft schneller, höchstens bis 60 %
 (`animTempo`). Die Karte zeigt den Stand der Szene, das Neue golden umrandet, darauf
 `animMarks`: gezogene Armeen gleiten vom Feld davor aufs neue (SMIL, eigens gestartet – die Uhr
-des SVG läuft seit dem Laden der Seite), eine gestrichelte Spur in der Farbe des Reichs bleibt
-stehen, um Neues ein Ring, der sich weitet, an Städten +1 bzw. −1. Unten über der gesperrten
+des SVG läuft seit dem Laden der Seite; seit v125 ziehen sie ihren Weg entlang, Abschnitt v125), eine
+gestrichelte Spur in der Farbe des Reichs bleibt stehen, um Neues ein Ring, der sich weitet, an Städten +1 bzw. −1. Unten über der gesperrten
 Leiste der Satz (`animText`, mit einem Punkt in der Farbe des Reichs) und „Tippen auf die Karte
 überspringt · 2/5". Ein Tipp auf die Karte beendet den Rest **dieses** Zugs; sein Kampf und die
 folgenden Züge kommen trotzdem. Das gilt auch für einen Tipp auf den Rand neben den Feldern –
@@ -5239,7 +5239,7 @@ Die Einstellung ist eine Auswahl „Animationen" statt des Häkchens (`prefs.ani
 'schnell', 'aus'; ein von v94 gespeichertes Häkchen wird zu 'aus', sonst gilt die Vorgabe).
 **Schnell** ist der Takt von v94: 900 ms je Szene, mit gezogener Armee das 1,4-Fache, bei Zügen
 mit mehr als 7 Szenen kürzer, bis auf 60 %. **Langsam** ist das 1,5-Fache, immer, ohne Kürzen:
-1,35 s je Szene, mit gezogener Armee 1,89 s (die Armee gleitet 0,81 s). „Etwa um die Hälfte
+1,35 s je Szene, mit gezogener Armee 1,89 s (die Armee gleitet 0,81 s; seit v125 je nach Weg, Abschnitt v125). „Etwa um die Hälfte
 langsamer" ist dabei als „halb so lang noch einmal" gelesen – die Hälfte des Tempos wäre das
 Doppelte (1,8 s je Szene). **Keine**: das Blatt mit „Weiter" wie bis v93. Das Nachspiel der
 Kämpfe (v90) bleibt in allen drei Fällen.
@@ -8566,3 +8566,100 @@ Gegenprobe gegen v123 (`tools_gegenprobe.js`): alle 40 Partien gleich bis auf je
 Angesehen im Browser (Chromium): alle Schritte in beiden Sprachen und in mehreren Augenblicken, mit echten Tippen durchgeblättert auf iPad
 quer und hoch, iPhone hoch, iPhone SE quer und 1080p; Kapitel 1 danach bis in Runde 2 gespielt – es kommt kein weiteres Popup. Der Bogen
 und die Knöpfe darüber auf sechs Bildschirmen. Nicht geprüft: Safari auf einem echten iPad.
+
+
+## Bewegung auf der Karte: wachsende Grenzen, Fahne, Peitsche, ziehende Armeen (v125)
+
+Anweisung des Autors (30.12.), wörtlich:
+
+> Make settling a city not an instantly appearing city and borders, but instead an animation where the city appears instantly and then the borders expand outward from there, with non linear speed but slightly slowing toward the end instead.
+> Also, for colonialism/venice tile claims, please do the same but for a single hex and with a little black flag popping up in the center of the hex instead of the city. (The flag then fades out as borders reach their target destination).
+> Also, if a city is slaved, do a little “whip” animation on that city.
+> Also, for army movement, make it not instant but instead have the army move along it’s path, with non linear speed, initially speeding up and slowing down at the end.
+> As usual, make all these animations only appear if they are selected as slow or fast in the menu.
+
+Ohne Rückfrage umgesetzt; was die Anweisung offenließ, steht unter „Ausgelegt“.
+
+### Was zu sehen ist
+
+| Aktion | Ablauf | Langsam | Schnell |
+|---|---|---|---|
+| Stadt gründen | Die Stadt steht sofort. Einen Augenblick später (0,16 s) kommt ihre Grenze unter der Scheibe hervor und wächst um das Umland – ihr eigenes Abbild, verkleinert, das Band immer gleich breit. Sie wird dabei langsamer: Die halbe Zeit bringt gut zwei Drittel des Wegs. | 1,3 s | 0,9 s |
+| Feld beanspruchen | Eine kleine schwarze Fahne springt in der Mitte auf (0,27 s), dann wächst die Grenze aus der Mitte um das eine Feld. In der zweiten Hälfte verblasst die Fahne; kommt die Grenze an, ist sie fort. | 1,1 s | 0,8 s |
+| Bevölkerung opfern | Eine Peitsche holt über der Stadt aus und trifft ihre Scheibe (nach 0,54 s). Dort blitzt es, die Stadt zuckt, der Riemen fällt aus und vergeht. | 1,1 s | 0,8 s |
+| Armee bewegen | Sie zieht ihren Weg Feld für Feld, bis zur Mitte immer schneller, danach immer langsamer, an jeder Biegung im Bogen. | 0,7 s für ein Feld, 1,1 s für drei, 1,6 s für fünf, höchstens 2,4 s | 0,5 · 0,8 · 1,0 · 1,6 s |
+
+Grenzt das Neue an eigenes Gebiet, treffen sich beide Grenzen, und die Naht zwischen ihnen vergeht danach in 0,3 bzw. 0,2 s. Die Zeiten unter
+„Ablauf“ gelten für „Langsam“; „Schnell“ braucht für alles zwei Drittel. Bei **„Keine“** steht wie bis v124 gleich das Ergebnis.
+
+### Ausgelegt
+
+* **Auch in den Zügen von KI und Bots.** Dort steht ohnehin je Aktion eine Szene; sie zeigt jetzt dieselbe Bewegung. Ring und Gold
+  entfallen, wo eine Grenze wächst – sie lägen genau auf ihr. Armeen glitten dort seit v94 geradeaus vom alten aufs neue Feld, jetzt
+  ziehen auch sie den Weg entlang, und die gestrichelte Spur folgt ihm. Bei eigenen Zügen gibt es keine Spur: Dort soll danach alles
+  dastehen wie gewohnt.
+* **Der Weg** ist der billigste, also der, dessen Kosten das Spiel schon immer abzieht – über Straße und Bahn auch im Bogen, um Meer,
+  Vulkane, Städte, andere Armeen und Kontrollzonen herum. Sind mehrere gleich billig, der, der am nächsten an der geraden Linie bleibt. An
+  den Regeln ändert das nichts.
+* **Gesperrt ist nichts.** Der Spielstand ist sofort weiter, nur die Zeichnung holt auf. Wer währenddessen etwas anderes antippt, unterbricht
+  sie nicht; zieht dieselbe Armee weiter, geht es von dort, wo sie gerade ist. „Zug beenden“ bricht ab, was noch läuft – danach gehört
+  die Karte dem Nachspiel.
+* **Nach dem Beanspruchen schließt sich das Blatt**, wie nach dem Gründen schon immer. Bis v124 blieb es offen und lag je nach Feld auf der
+  neuen Grenze. Der Preis: Wer auf dem beanspruchten Feld gleich eine Kolonie gründen will, tippt es noch einmal an. Bei „Keine“ bleibt
+  das Blatt offen wie bisher.
+* **Nach dem Opfern bleibt das Blatt offen** – oft geht es in der Stadt gleich weiter. Verdeckt es sie, gleitet es für die Dauer der
+  Peitsche nach unten und kommt wieder; liegt es daneben, bleibt es stehen.
+* **„In allen Städten opfern“:** eine Peitsche über jeder Stadt, die geopfert hat, dicht nacheinander.
+* **Die Fahne** ist fast schwarz (`#1c1916`) mit hellem Rand; ohne ihn verschwände sie auf Wald und Gebirge.
+* **Kapitel 1 des Ersten Spiels:** Das Fenster, in dem die zweite Stadt entsteht, zeigt das Gründen jetzt wie das Spiel – vorher blendete es
+  über, mit einem Ring.
+* **Unverändert** stehen gleich da: alles auf dem Analysebrett (wie beim Popup einer Forschung, v116) und bei reduzierter Bewegung am Gerät, eine
+  eroberte Stadt, eine gebaute Armee, Straßen.
+
+**Eine Schwäche:** Jedes Bild setzt JavaScript. Wie flüssig das auf dem iPad läuft, für das das Spiel gedacht ist, ist offen – gemessen ist nur
+Chromium (unten). Weil die Uhr zählt und nicht das Bild, dauert es auf einem langsamen Gerät nicht länger, es wird nur gröber.
+
+### Umsetzung
+
+`js/ui/bewegung.js` (neu): Was sich bewegt, liest `bwListe` aus dem Unterschied zweier Stände (`animSnap`, wie im Nachspiel) – eine neue
+Stadt, ein neues Feld, weniger Bevölkerung, eine Armee auf einem anderen Feld. Eigene Aktionen laufen dafür durch `mitBewegung`, Szenen durch
+`bwSzene`; gezeichnet wird beides mit denselben Funktionen, aufgerufen von `drawMap` (`opts.lauf`). Jede Bewegung wird aus der Uhr gesetzt,
+nicht aus der Zahl der Bilder: Ein Zeichnen dazwischen – ein Tipp, ein neues Blatt – setzt sie fort, wo sie war. Am Ende wird nicht noch einmal
+gezeichnet, das letzte Bild ist schon das gewohnte.
+
+`js/engine.js`: `armyPath` (der Weg), `armyCosts` aus `armyReach` herausgelöst. `js/anim.js`: `animWeg` – im Nachspiel steht die Armee mit
+der Bewegung da, die sie vor der Aktion hatte; Bots bekommen ihre erst mitten im Zug. `js/ui/map.js`: `reichsGrenze` in `reichsGebiet`,
+`grenzKanten` und `grenzBand` geteilt, damit eine Grenze verkleinert gezeichnet werden kann, `armeeMarke` herausgelöst. In `js/ui/turns.js` ist
+das Gleiten in `animMarks` fort.
+
+### Gemessen
+
+* **Der Weg:** 164 783 Wege von 4 712 Armeen aus 14 Partien zu viert, ein Teil davon mit zusätzlichen Straßen, Bahnen und
+  Technologien: jeder Schritt führt auf ein erlaubtes Nachbarfeld, keiner durch eine Kontrollzone hindurch, und der ganze Weg kostet genau,
+  was das Spiel für sein Ziel abzieht. 76 507 gehen einen Umweg, weil er billiger ist oder geradeaus etwas im Weg steht. Einen Weg zu finden
+  dauert im Mittel 1,2 ms.
+* **Das Nachspiel** wird kaum länger: 24 Partien (KI zu zweit, KI und Bots zu viert), 501 Züge, je Zug 2 bis 3 % mehr als in v124, die längste
+  Szene 2,2 s bei „Langsam“.
+* **Tempo:** Marathonkarte (864 Felder) mit 55 Städten, Chromium: 16,7 ms je Bild im Median, also 60 Bilder je Sekunde, das längste 67 ms. Mit
+  sechsfach gebremstem Prozessor 17 bis 33 ms im Median; das erste Bild nach dem Zeichnen der ganzen Karte brauchte dort 250 ms.
+* **Das letzte Bild:** in elf Lagen Pixel für Pixel verglichen mit der frisch gezeichneten Karte – zehn gleich, einmal (Luftwaffe) höchstens 4
+  von 255 Helligkeitsstufen Unterschied an einem Punkt von 3 Einheiten.
+
+### Abgesichert (v125)
+
+`smoke.js` (214 → 224 Schritte) hält die Uhr an und geht Bild für Bild: Die Stadt steht sofort, ihre Grenze beginnt unter der Scheibe, macht in
+gleichen Zeiten immer kleinere Schritte und endet genau so, wie die Karte sie ohne Bewegung zeichnet – allein, neben eigenem Gebiet, auf und
+neben eigenen Ansprüchen. Eine Fahne in der Mitte des Felds, schwarz, sie springt auf und ist bei der Ankunft fort; zwei Ansprüche kurz
+nacheinander; Venedig. Peitschen nur über Städten, die opfern; das Blatt weicht aus und kommt wieder. Eine Armee auf jedem Feld ihres Wegs, in
+dieser Reihenfolge, erst schneller, dann langsamer; weiterziehen, bevor sie da ist. „Schnell“ braucht zwei Drittel; bei „Keine“, bei
+reduzierter Bewegung und auf dem Analysebrett bewegt sich nichts. Ein Zug der KI mit allen vieren; Zugende, neue Partie und „Rückgängig“ beenden,
+was noch läuft. Mit 13 Startwerten grün. `test.js` (2174 → 2185): der Weg einer Armee – um Meer und Kontrollzonen herum, über Bahn und Straße, mit
+dem Rest der Bewegung, für Bots. 48 absichtlich kaputte Fassungen: 47 fielen gleich auf, eine – ein Umweg über die Bahn, wenn die Bewegung
+genau reicht – erst, nachdem der Test ergänzt war.
+
+Gegenprobe gegen v124 (`tools_gegenprobe.js`): alle 40 Partien gleich bis auf jede Protokollzeile, alle 128 Ansichten gleich bis auf die
+Versionsnummer im Menü.
+
+Angesehen im Browser (Chromium), Bild für Bild: jede Bewegung bei „Langsam“ und „Schnell“, allein und neben eigenem Gebiet, im Wald, am
+Kartenrand, eine Armee über Bahn und über eine Stadt hinweg, die Szenen der KI, das Fenster von Kapitel 1; auf iPad quer und hoch (gedreht) und
+auf dem Telefon. Nicht geprüft: Safari auf einem echten iPad.

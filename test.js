@@ -6062,6 +6062,120 @@ const spielArt = mode => mode === 'duell'
   }
 }
 
+/* ==================================================== Der Weg einer Armee (v125)
+   Anweisung des Autors: „for army movement, make it not instant but instead have the army move along it's path". Welchen
+   Weg sie nimmt, sagt armyPath – aus denselben Kosten wie armyReach; gezeichnet wird er in der Oberfläche (smoke.js). */
+{
+  const lage = (spalten, armee) => {
+    const S = newGame({ seed: 7, players: [{ civ: 'russland', kind: 'human' }, { civ: 'england', kind: 'human' }] });
+    S.map.rows = S.map.rows.map((z, r) => [...z].map((_, c) => (spalten[r] || '')[c] || 'G').join(''));
+    S.cities = [{ id: 900, owner: 0, r: 0, c: 0, pop: 3, cap: true, grown: 0, born: -1 }, { id: 901, owner: 1, r: 11, c: 17, pop: 3, cap: true, grown: 0, born: -1 }];
+    S.sieges = {}; S.roads = {}; S.cur = 0;
+    const a = Object.assign({ id: 910, owner: 0, r: 5, c: 2, mp: 3, born: -1 }, armee);
+    S.armies = [a];
+    return { S, a };
+  };
+  const text = w => w && w.map(f => f.join('/')).join(' ');
+  {
+    const { S, a } = lage([]);
+    eq([text(armyPath(S, a, 5, 5)), text(armyPath(S, a, 5, 3)), armyPath(S, a, 5, 7), armyPath(S, Object.assign({}, a, { halted: true }), 5, 3)],
+      ['5/2 5/3 5/4 5/5', '5/2 5/3', null, null], 'geradeaus: jedes Feld vom eigenen bis zum Ziel; zu weit oder angehalten: kein Weg');
+    // schräg: unter gleich kurzen Wegen der, der an der geraden Linie bleibt – kein Haken
+    const schraeg = armyPath(S, Object.assign(a, { mp: 6 }), 2, 6), [x0, y0] = hexCenter(5, 2, 1), [x1, y1] = hexCenter(2, 6, 1);
+    const weg = schraeg.map(([r, c]) => { const [x, y] = hexCenter(r, c, 1); return Math.abs((x1 - x0) * (y - y0) - (y1 - y0) * (x - x0)) / Math.hypot(x1 - x0, y1 - y0); });
+    eq([schraeg.length - 1, hexDistance(5, 2, 2, 6), Math.max(...weg) < 0.87], [5, 5, true], `schräg: so kurz wie möglich und nah an der Linie (höchstens ${Math.max(...weg).toFixed(2)} Feldhalbmesser daneben)`);
+  }
+  {
+    // ein Meerarm quer, am Ende offen: außen herum statt hindurch; mit Navigation hindurch
+    const meer = [4, 5, 6, 7, 8, 9, 10, 11].reduce((o, r) => Object.assign(o, { [r]: 'GGGGM' }), {}), { S, a } = lage(meer, { mp: 9, r: 6 });
+    const um = armyPath(S, a, 6, 6);
+    eq([um.length - 1 > hexDistance(6, 2, 6, 6), um.every(([r, c]) => terrainAt(S, r, c) !== 'M'), um.length - 1 === armyReach(S, a).get('6,6')], [true, true, true],
+      `um das Meer herum: ${um.length - 1} Schritte statt ${hexDistance(6, 2, 6, 6)}, so viele wie die Reichweite kostet`);
+    S.players[0].techs.navigation = true;
+    eq(armyPath(S, a, 6, 6).length - 1, hexDistance(6, 2, 6, 6), '… mit Navigation geradeaus hindurch, auch wenn sie dort nicht anhalten dürfte');
+  }
+  {
+    // Bahn mit Umweg: billiger, also fährt sie dort – auch wenn es geradeaus kürzer wäre
+    const { S, a } = lage([]);
+    const bahn = [[5, 2], [4, 3], [3, 3], [3, 4], [3, 5], [4, 6], [5, 6]];
+    bahn.forEach(([r, c]) => { S.roads[key(r, c)] = 2; });
+    eq([text(armyPath(S, a, 5, 6)), armyReach(S, a).get('5,6')], [text(bahn), 0.6], 'die Eisenbahn entlang, auch im Bogen: billiger als geradeaus');
+  }
+  {
+    // Kontrollzone: der Weg führt nie durch eines ihrer Felder hindurch
+    const { S, a } = lage([], { mp: 9 });
+    S.armies.push({ id: 911, owner: 1, r: 5, c: 5, mp: 0, born: 0 });
+    S.players[1].techs.schiesspulver = true;
+    const w = armyPath(S, a, 5, 8);
+    eq([!!w, w.slice(1, -1).some(([r, c]) => zocStop(S, 0, r, c)), w.length - 1 === armyReach(S, a).get('5,8')], [true, false, true], 'um eine Kontrollzone herum, nicht hindurch');
+  }
+  {
+    // Der Rest der Bewegung (v122) reicht für ein Feld: ein Schritt, kein Umweg
+    const { S, a } = lage([], { mp: 0.1 });
+    eq(neighbors(5, 2).map(([r, c]) => text(armyPath(S, a, r, c))), neighbors(5, 2).map(([r, c]) => `5/2 ${r}/${c}`), 'mit 0,1 Bewegung: zu jedem Nachbarfeld ein Schritt');
+  }
+  {
+    // Reicht die Bewegung genau, zählt auch dort der billigste: über die Bahn kostete es 3,2 – mit dem Rest ginge das ebenso
+    const { S, a } = lage([]);
+    [[3, 3], [3, 4], [3, 5]].forEach(([r, c]) => { S.roads[key(r, c)] = 2; });
+    const w = armyPath(S, a, 4, 5);
+    eq([armyReach(S, a).get('4,5'), w.length - 1, w.some(([r]) => r === 3)], [3, 3, false], 'genau so weit, wie die Bewegung reicht: geradeaus, kein Umweg über die Bahn');
+  }
+  {
+    // An echten Partien: jeder Weg zu jedem erreichbaren Feld – Schritt für Schritt erlaubt, und er kostet, was armyReach nennt
+    const S = newGame({ seed: 21, players: CIVS.map((c, i) => ({ civ: c.k, kind: i % 2 ? 'ki' : 'bot', kiLevel: 'mittel', diff: 'koenig' })) });
+    let n = 0, umwege = 0, reste = 0;
+    const falsch = new Set();
+    const pruefe = (X, a) => {
+      const budget = moveBudget(a);
+      for (const [k, soll] of armyReach(X, a)) {
+        const w = armyPath(X, a, ...unkey(k));
+        n++;
+        if (!w || key(...w[0]) !== key(a.r, a.c) || key(...w[w.length - 1]) !== k) { falsch.add('Enden'); continue; }
+        let summe = 0;
+        w.slice(1).forEach((f, i) => {
+          if (hexDistance(...w[i], ...f) !== 1 || !canPass(X, a.owner, ...f)) falsch.add('kein Schritt');
+          if (summe >= budget || (i && zocStop(X, a.owner, ...w[i]))) falsch.add('dort war Schluss');
+          summe = mpRound(summe + moveCost(X, ...w[i], ...f));
+        });
+        if (Math.abs(Math.min(summe, budget) - soll) > 1e-9) falsch.add('Kosten');
+        if (summe > budget) reste++;
+        if (w.length - 1 > hexDistance(a.r, a.c, ...unkey(k))) umwege++;
+      }
+    };
+    for (let z = 0; z < 24 && !S.over; z++) {
+      const pi = S.cur;
+      if (z % 4 === 3) for (const tk of ['luftwaffe', 'panzerschiff', 'navigation', 'schiesspulver']) {
+        const X = stateCopy(S);
+        X.players.forEach(p => { p.techs[tk] = true; });
+        X.map.rows.forEach((zeile, r) => [...zeile].forEach((_, c) => { if (isLand(X, r, c) && !cityAt(X, r, c) && (r + 2 * c) % 3) X.roads[key(r, c)] = 1 + (r + c) % 2; }));
+        X.armies.forEach((a, i) => { a.mp = [3, 6, 0.5, 2.3][i % 4]; delete a.halted; pruefe(X, a); });
+      }
+      if (S.players[pi].kind === 'ki') kiTurn(S, pi); else botTurn(S, pi);
+      endTurn(S);
+    }
+    eq([[...falsch], n > 500, umwege > 50, reste > 5], [[], true, true, true], `an echten Partien: ${n} Wege, davon ${umwege} mit Umweg und ${reste} mit dem Rest der Bewegung`);
+  }
+  {
+    // Im Nachspiel: jede gezogene Armee findet ihren Weg – auch ein Bot, dessen Bewegung erst mitten im Zug kommt
+    const S = newGame({ seed: 11, players: CIVS.map(c => ({ civ: c.k, kind: 'bot', diff: 'koenig' })) });
+    let zuege = 0, lang = 0, falsch = 0;
+    for (let z = 0; z < 40 && !S.over; z++) {
+      const pi = S.cur, rec = animAufnahme(S, () => botTurn(S, pi));
+      animSzenen(rec, pi).forEach(s => s.zuege.forEach(g => {
+        const X = Object.assign({}, S, s.vor), w = animWeg(X, X.armies.find(a => a.id === g.id), ...g.nach);
+        zuege++;
+        if (w.length > 2) lang++;
+        if (key(...w[0]) !== key(...g.von) || key(...w[w.length - 1]) !== key(...g.nach) || w.slice(1).some((f, i) => hexDistance(...w[i], ...f) !== 1)) falsch++;
+      }));
+      endTurn(S);
+    }
+    eq([falsch, zuege > 20, lang > 5], [0, true, true], `Bots: ${zuege} gezogene Armeen, jede Feld für Feld (${lang} über mehrere)`);
+    const X = newGame({ seed: 4, players: [{ civ: 'griechenland', kind: 'human' }, { civ: 'england', kind: 'bot' }] }), a = { id: 1, owner: 0, r: 0, c: 0, mp: 1 };
+    eq(animWeg(X, a, 11, 17), [[0, 0], [11, 17]], 'findet sich keiner: die gerade Linie wie bis v124');
+  }
+}
+
 /* ==================================================== Plättchenkarten
    Zufallskarten aus Dreiecken zu 15 Feldern: Vorrat, Formen, Legeregeln, Karte. */
 {

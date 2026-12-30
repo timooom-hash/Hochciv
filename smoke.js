@@ -1011,6 +1011,7 @@ step('Oxford + Singularität zeigt den Siegbildschirm (gemeldeter Fehler)', () =
   // Alle Voraussetzungen der Singularität erfüllen, dann Oxford auslösen
   G('techPool')(S).forEach(t => { if (t.k !== 'singularitaet') p.techs[t.k] = true; });
   delete p.techs.singularitaet;
+  p.foodDeficit = 0;                     // auch nach einer Dürre versorgt – sonst ginge seit v120 nichts anderes (Startwert 777)
   if (!G('singularityReady')(p)) throw new Error('Voraussetzungen nicht erfüllt');
   G('applyWonderEffect')(S, pi, G('capitalOf')(S, pi),
     G('WONDERS').find(w => w.k === 'oxford'));
@@ -3835,6 +3836,20 @@ const mitAnimation = (ms, fn, stufe = 'langsam') => {
     G('prefs').anim = vorher[0]; SET('ANIM_MS', vorher[1]);
   }
 };
+/* Was sich auf der Karte bewegt (v125, js/ui/bewegung.js), läuft Bild für Bild nach performance.now. Hier steht die Uhr,
+   bis der Schritt sie weiterdreht: `bild(ms)` zeigt den Stand so lange nach dem Beginn und sagt, ob es noch weiterläuft. */
+const mitFilm = fn => {
+  const uhr = window.performance, echt = [window.requestAnimationFrame, window.cancelAnimationFrame], start = 5e6, liste = new Map();
+  let jetzt = start, nr = 0;
+  window.requestAnimationFrame = f => { liste.set(++nr, f); return nr; };
+  window.cancelAnimationFrame = id => { liste.delete(id); };
+  Object.defineProperty(uhr, 'now', { configurable: true, value: () => jetzt });
+  const bild = ms => { jetzt = start + ms; const dran = [...liste.values()]; liste.clear(); dran.forEach(f => f(jetzt)); return liste.size > 0; };
+  try { return fn(bild); } finally { delete uhr.now; [window.requestAnimationFrame, window.cancelAnimationFrame] = echt; }
+};
+// Wo eine gezogene Armee gerade steht, und wie weit ihre Spur reicht
+const armeeZieht = () => [...$('map').querySelectorAll('.anim-armee')].map(g => g.getAttribute('transform').match(/translate\((-?[\d.]+),(-?[\d.]+)\)/).slice(1).map(Number));
+const nahBei = (a, b, d = 0.06) => !!a && Math.hypot(a[0] - b[0], a[1] - b[1]) <= d;
 const goldFelder = () => $('map').querySelectorAll('polygon[fill="rgba(255,214,102,.30)"]').length;
 const werIst = pi => { const p = G('S').players[pi]; return G('civOf')(p).n + (p.kind === 'ki' ? ' (KI)' : p.kind === 'bot' ? ' (Bot)' : ''); };
 step('v95/v102: Animationen im Spielmenü – Langsam (ab Werk) / Schnell / Keine, gemerkt, v94-Häkchen übernommen, englisch', () => {
@@ -3949,9 +3964,11 @@ step('v94: Szene für Szene – Karte, Satz unten, Sperre; ein Tipp überspringt
       const satz = G('animText')(s, werIst(bi));
       if (!t.classList.contains('show') || !t.classList.contains('unten') || !t.classList.contains('anim')) throw new Error('kein Satz unten');
       if (t.querySelector('b').textContent !== satz || hinweis() !== 'Tippen auf die Karte überspringt') throw new Error('Satz: ' + t.textContent);
-      // die Karte: der Stand nach der Szene, das Neue golden, Ringe und Marken
-      if (goldFelder() !== s.felder.length) throw new Error(`${s.art}: ${goldFelder()} goldene Felder statt ${s.felder.length}`);
-      if ($('map').querySelectorAll('.anim-ring').length !== s.ringe.length) throw new Error(s.art + ': Ringe');
+      // die Karte: der Stand nach der Szene, das Neue golden, Ringe und Marken – wo eine Grenze wächst (v125), sagt die es
+      const ohne = l => l.filter(([r, c]) => !s.lauf.liste.some(e => e.gebiet && e.ort[0] === r && e.ort[1] === c)).length;
+      if (goldFelder() !== ohne(s.felder)) throw new Error(`${s.art}: ${goldFelder()} goldene Felder statt ${ohne(s.felder)}`);
+      if ($('map').querySelectorAll('.anim-ring').length !== ohne(s.ringe)) throw new Error(s.art + ': Ringe');
+      if (s.art === 'gruenden' && (ohne(s.felder) || ohne(s.ringe) || !$('map').querySelector('.bw-grenze'))) throw new Error('gründen: keine wachsende Grenze');
       const marken = [...$('map').querySelectorAll('.anim-marke')].map(m => m.textContent).join();
       if (marken !== s.marken.map(m => m.text).join()) throw new Error(s.art + ': Marken ' + marken);
       const gleiten = new Set(s.zuege.map(z => z.id));
@@ -3988,7 +4005,7 @@ step('v94: Szene für Szene – Karte, Satz unten, Sperre; ein Tipp überspringt
   });
 });
 step('v94: eine Szene auf der Karte – die Armee gleitet, die Spur bleibt, +1 an der Stadt, ohne Bewegung gleich das Ende', () => {
-  mitAnimation(100000, () => {
+  mitAnimation(100000, () => mitFilm(bild => {
     const S = griechenSpiel('basis');
     const bi = S.players.findIndex(p => p.kind === 'bot'), cap = G('capitalOf')(S, bi);
     const frei = (r, c) => G('isLand')(S, r, c) && !G('cityAt')(S, r, c) && !G('armyAt')(S, r, c);
@@ -4007,13 +4024,12 @@ step('v94: eine Szene auf der Karte – die Armee gleitet, die Spur bleibt, +1 a
     G('playAnim')(szenen, g => { fertig = g; });
     // Bild 1: die Armee gleitet von der Hauptstadt aufs Nachbarfeld
     const HEX = G('HEX'), [x0, y0] = G('hexCenter')(cap.r, cap.c, HEX), [x1, y1] = G('hexCenter')(fr, fc, HEX);
-    const g = $('map').querySelectorAll('.anim-armee');
-    const tr = g.length === 1 && g[0].querySelector('animateTransform');
-    if (!tr || tr.getAttribute('from') !== `${x0} ${y0}` || tr.getAttribute('to') !== `${x1} ${y1}` ||
-      g[0].getAttribute('transform') !== `translate(${x1},${y1})` || tr.getAttribute('fill') !== 'freeze') throw new Error('kein Gleiten');
+    const spur = $('map').querySelectorAll('.anim-spur'), spurBis = () => spur[0].getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+    if (armeeZieht().length !== 1 || !nahBei(armeeZieht()[0], [x0, y0])) throw new Error('beginnt nicht in der Hauptstadt');
     if (armeeGezeichnet(fr, fc, bi) || armeeGezeichnet(cap.r, cap.c, bi)) throw new Error('die Armee steht zusätzlich still');
-    const spur = $('map').querySelectorAll('.anim-spur');
-    if (spur.length !== 1 || +spur[0].getAttribute('x1') !== x0 || +spur[0].getAttribute('x2') !== x1) throw new Error('keine Spur');
+    if (!bild(30000) || nahBei(armeeZieht()[0], [x0, y0], 2) || nahBei(armeeZieht()[0], [x1, y1], 2)) throw new Error('kein Gleiten');
+    if (bild(150000) || !nahBei(armeeZieht()[0], [x1, y1])) throw new Error('kommt nicht an');
+    if (spur.length !== 1 || !nahBei(spurBis()[0], [x0, y0]) || !nahBei(spurBis().pop(), [x1, y1])) throw new Error('keine Spur');
     if (spur[0].getAttribute('stroke') !== G('civOf')(S.players[bi]).color) throw new Error('Spur nicht in der Farbe des Reichs');
     if (goldFelder() !== 1 || !/zieht eine Armee$/.test($('toast').textContent)) throw new Error('Bild 1: ' + $('toast').textContent);
     // gezeichnet ist der Stand nach der Szene – nicht schon das Ende des Zugs
@@ -4037,7 +4053,7 @@ step('v94: eine Szene auf der Karte – die Armee gleitet, die Spur bleibt, +1 a
     window.matchMedia = q => ({ matches: /reduce/.test(q) });
     try {
       G('playAnim')(szenen, () => { });
-      if ($('map').querySelector('animateTransform, animate') || $('map').querySelectorAll('.anim-armee').length !== 1) throw new Error('reduzierte Bewegung: es bewegt sich');
+      if ($('map').querySelector('animate') || armeeZieht().length !== 1 || !nahBei(armeeZieht()[0], [x1, y1]) || bild(200000)) throw new Error('reduzierte Bewegung: es bewegt sich');
       G('animNext')();
       if ($('map').querySelector('animate') || !$('map').querySelector('.anim-marke')) throw new Error('reduzierte Bewegung, Bild 2');
       G('animNext')();
@@ -4069,7 +4085,7 @@ step('v94: eine Szene auf der Karte – die Armee gleitet, die Spur bleibt, +1 a
     G('switchLang')('de');
     if (!/moves an army$/.test(en) || G('missingStrings')().length) throw new Error('englisch: ' + en + ' ' + G('missingStrings')().join(' | '));
     console.log('       Bild 1: Armee gleitet ' + `${cap.r}/${cap.c} → ${fr}/${fc}` + ', Spur · Bild 2: +1 · Bild 3: Ring · ohne Bewegung: gleich das Ende · „' + en + '"');
-  });
+  }));
 });
 step('v94: der Kampf eines Bots kommt nach seinen Szenen, dann geht es gleich weiter', () => {
   mitAnimation(100000, () => {
@@ -4287,7 +4303,7 @@ step('v96: laufender Vorrat in der Kopfzeile – je Szene der Stand danach und e
     if (!uebersprungen || S.cur !== pi || marken().length || zahlen() !== jetzt()[0]) throw new Error('am Ende: ' + zahlen() + ' / ' + marken().join());
     // Reduzierte Bewegung: die Marke steht still; die Dauer folgt dem Takt der Szene
     const mm = window.matchMedia;
-    const mitAusgabe = a.szenen.find(s => Object.keys(G('animKopf')(S, s).delta).length);
+    const mitAusgabe = a.szenen.find(s => Object.keys(G('animKopf')(S, s).delta).length && !s.lauf.liste.length);     // sonst dauert sie länger (v125)
     G('playAnim')([mitAusgabe], () => { });
     const dauer = $('screen-game').querySelector('.res-delta').style.animationDuration;
     G('endAnim')();
@@ -4298,7 +4314,7 @@ step('v96: laufender Vorrat in der Kopfzeile – je Szene der Stand danach und e
       if (!still.length || still.some(m => !m.classList.contains('still') || m.style.animationDuration)) throw new Error('reduzierte Bewegung: ' + still.map(m => m.className).join());
       G('endAnim')();
     } finally { window.matchMedia = mm; }
-    if (dauer !== Math.round(G('ANIM_MS') * mitAusgabe.tempo * (mitAusgabe.zuege.length ? 1.4 : 1)) + 'ms') throw new Error('Dauer der Marke: ' + dauer);
+    if (dauer !== Math.round(G('ANIM_MS') * mitAusgabe.tempo) + 'ms') throw new Error('Dauer der Marke: ' + dauer);
     // Was eine Aktion bringt, steht grün mit „+" da: Münzen aus der Sklaverei, gekaufte Macht (gegen Münzen)
     const ki = S.players.findIndex(x => x.kind === 'ki'), kp = S.players[ki];
     const vorG = G('animSnap')(S);
@@ -6486,6 +6502,317 @@ step('v124: Rückgängig im Tutorial bei offenem Technologiebogen – er bleibt 
   const jetzt = G('P')(G('S')), karte = $('ov-body').querySelector('[data-tech="mathematik"]');
   if (jetzt.techs.mathematik || jetzt.res.sci !== 9 || !G('bogenOffen')() || !karte || !karte.classList.contains('afford')) throw new Error('nach „Rückgängig": ' + $('overlay').className);
   G('closeModal')();
+});
+
+/* ====================================================================== v125
+   Anweisung des Autors: „Make settling a city … an animation where the city appears instantly and then the borders expand
+   outward from there, with non linear speed but slightly slowing toward the end"; ebenso für ein beanspruchtes Feld, mit einer
+   kleinen schwarzen Fahne statt der Stadt, die verblasst, wenn die Grenze ankommt; eine Peitsche auf der Stadt, die opfert;
+   Armeen ziehen ihren Weg entlang, erst schneller, am Ende langsamer; alles nur bei „Langsam" und „Schnell".
+   Ein Takt ist bei „Langsam" das 1,5-Fache von ANIM_MS – hier 150 s, damit kein echter Zeitgeber dazwischenkommt. */
+const TAKT = 150000;
+// Ein Spiel auf lauter Grasland: Griechenland (Mensch, Hauptstadt 6/4) gegen England (6/14)
+const wiese = kind => {
+  const S = G('newGame')({ seed: 5, players: [{ civ: 'griechenland', kind: 'human' }, { civ: 'england', kind: kind || 'human' }] });
+  SET('S', S); G('uiZuruecksetzen')();
+  S.map.rows = S.map.rows.map(z => z.replace(/./g, 'G'));
+  const ich = S.players.findIndex(p => p.civ === 'griechenland');
+  S.cities.forEach(c => { c.r = 6; c.c = c.owner === ich ? 4 : 14; });
+  S.armies = []; S.bought = {}; S.roads = {}; S.cur = ich;
+  S.players.forEach(p => { p.res = { sci: 0, food: 200, coins: 200 }; });
+  G('show')('screen-game'); G('closeModal')(); G('closeSheet')(); G('redraw')();
+  return { S, ich, er: 1 - ich, cap: G('capitalOf')(S, ich) };
+};
+const knopf = label => { const b = $('sheet-body').querySelector(`[data-label="${label}"]`); if (!b) throw new Error('kein Knopf „' + label + '"'); return b; };
+const mitte = (r, c) => G('hexCenter')(r, c, G('HEX'));
+const sichtbar = el => { for (let x = el; x && x.getAttribute && x.id !== 'map'; x = x.parentNode) { const o = x.getAttribute('opacity'); if (o != null && +o < 0.02) return false; } return true; };
+// Die volle Farbe jeder Grenze eines Reichs, die gerade zu sehen ist: ihre Stücke [außen, außen, innen, innen], als Text sortiert
+const grenzeJetzt = pi => [...$('map').querySelectorAll(`[data-reich="${pi}"][fill-opacity="1"]`)].filter(sichtbar)
+  .flatMap(el => el.getAttribute('d').split('Z').filter(Boolean)).sort();
+const ecken = stueck => stueck.slice(1).split('L').map(p => p.split(',').map(Number));
+// Wie weit reicht, was um (r, c) herum wächst? Der Teil der Grenze, der sich bewegt, liegt nicht auf den Ecken der Felder
+const waechstBis = (r, c, pi) => {
+  const [x, y] = mitte(r, c), g = $('map').querySelector('.bw-grenze');
+  if (!g) return null;
+  const teile = [...g.children].slice(1).filter(sichtbar).flatMap(t => [...t.querySelectorAll('[fill-opacity="1"]')]);
+  return Math.max(0, ...teile.flatMap(el => el.getAttribute('d').split('Z').filter(Boolean).flatMap(t => ecken(t).slice(0, 2)))
+    .map(([a, b]) => Math.hypot(a - x, b - y)));
+};
+const wieNeuGezeichnet = pi => { const ist = grenzeJetzt(pi).join(); G('redraw')(); const soll = grenzeJetzt(pi).join(); return ist === soll; };
+const nurFallend = l => l.every((x, i) => !i || x < l[i - 1] + 1e-6);
+
+step('v125: Stadt gründen – die Stadt steht sofort, ihre Grenze wächst aus ihr heraus, gegen Ende langsamer; danach steht genau die gewohnte Karte', () => {
+  mitAnimation(100000, () => mitFilm(bild => {
+    const { S, ich } = wiese(), ort = [6, 9];                      // frei: berührt das eigene Gebiet nicht
+    const davor = grenzeJetzt(ich);
+    G('tapHex')(...ort); knopf('Stadt gründen').onclick();
+    const st = G('cityAt')(S, ...ort), scheiben = () => [...$('map').querySelectorAll('circle[r="15"]')].filter(k => nahBei([+k.getAttribute('cx'), +k.getAttribute('cy')], mitte(...ort))).length;
+    if (!st || scheiben() !== 1 || ![...$('map').querySelectorAll('[data-name]')].some(t => t.dataset.name === String(st.id))) throw new Error('die Stadt steht nicht gleich da');
+    if ($('sheet').classList.contains('open') || G('ui').sel || $('map').querySelector('polygon[stroke="#ffffff"]')) throw new Error('Blatt oder Auswahl liegen darüber');
+    // erst nur die Stadt: was wächst, liegt noch unter ihrer Scheibe; das alte Gebiet bleibt, wie es war
+    bild(0.05 * TAKT); if (waechstBis(...ort, ich) > 16.2) throw new Error('wächst schon: ' + waechstBis(...ort, ich));
+    if (davor.some(x => !grenzeJetzt(ich).includes(x))) throw new Error('die alte Grenze hat sich verändert');
+    // dann in gleichen Zeitschritten: immer weiter, jeder Schritt kleiner als der davor
+    const von = 0.12, bis = 0.97, weit = [];
+    for (let i = 0; i <= 10; i++) { bild((von + (bis - von) * i / 10) * TAKT - (i === 10 ? 1 : 0)); weit.push(waechstBis(...ort, ich)); }
+    const schritte = weit.slice(1).map((w, i) => w - weit[i]);
+    if (!nurFallend(schritte) || schritte[9] <= 0 || schritte[9] > schritte[0] / 4 || schritte[7] < schritte[0] / 6) throw new Error('Tempo: ' + schritte.map(x => x.toFixed(1)).join(' '));
+    if (Math.abs(weit[10] - Math.hypot(77.942, 15)) > 0.3) throw new Error('Ziel: ' + weit[10]);
+    // die Stadt selbst bewegt sich dabei nicht, und am Ende läuft nichts mehr
+    if (scheiben() !== 1) throw new Error('die Stadt ist fort');
+    if (bild(1.0 * TAKT) || !wieNeuGezeichnet(ich) || $('map').querySelector('.bw-grenze')) throw new Error('am Ende steht nicht die gewohnte Grenze');
+    console.log('       Halbmesser ' + weit.map(x => x.toFixed(0)).join(' → '));
+  }));
+});
+step('v125: Gründen neben eigenem Gebiet – die Grenzen treffen sich und verschmelzen; auf und neben eigenen Ansprüchen ebenso', () => {
+  mitAnimation(100000, () => mitFilm(bild => {
+    const { S, ich } = wiese(), ort = [6, 7];                      // Abstand 3: die Umländer berühren sich
+    const vorher = grenzeJetzt(ich);
+    G('tapHex')(...ort); knopf('Stadt gründen').onclick();
+    bild(0.98 * TAKT);                                             // gerade angekommen: beide Seiten der Naht stehen noch
+    const treffen = grenzeJetzt(ich).length;
+    bild(1.25 * TAKT);
+    const eins = grenzeJetzt(ich).length;
+    if (treffen <= eins || eins >= vorher.length + 18 || !wieNeuGezeichnet(ich)) throw new Error('verschmelzen nicht: ' + [vorher.length, treffen, eins]);
+    // auf einem beanspruchten Feld, ein zweites im Umland
+    const zwei = wiese(), T = zwei.S; T.bought[zwei.ich] = ['6,9', '6,10', '2,2']; G('redraw')();
+    G('tapHex')(6, 9); knopf('Stadt gründen').onclick();
+    if (G('ui').lauf.liste[0].neu.size !== 5) throw new Error('neu sind ' + G('ui').lauf.liste[0].neu.size + ' Felder statt 5');
+    for (let i = 0; i <= 25; i++) { bild((1.25 + i * 0.05) * TAKT); if (/NaN|undefined/.test($('map').innerHTML)) throw new Error('kein Bild'); }
+    if (bild(2.6 * TAKT) || !wieNeuGezeichnet(zwei.ich)) throw new Error('auf einem Anspruch: am Ende nicht die gewohnte Grenze');
+  }));
+});
+step('v125: Feld beanspruchen – eine schwarze Fahne springt in der Mitte auf, die Grenze wächst um das eine Feld, die Fahne verblasst dabei; auch Venedig', () => {
+  mitAnimation(100000, () => mitFilm(bild => {
+    const pruefe = ({ S, ich }, ort, ab) => {
+      const [x, y] = mitte(...ort), n = G('claimsLeft')(S, ich);
+      G('tapHex')(...ort); knopf('Feld beanspruchen').onclick();
+      if (G('claimsLeft')(S, ich) !== n - 1 || $('sheet').classList.contains('open') || G('ui').sel) throw new Error('Blatt oder Auswahl stehen noch');
+      const fahnen = () => [...$('map').querySelectorAll('.bw-feld')].filter(g => nahBei(g.getAttribute('transform').match(/[\d.]+/g).map(Number), [x, y]));
+      const f = fahnen()[0], gross = () => +f.firstChild.getAttribute('transform').match(/scale\(([\d.]+)\)/)[1], da = () => +f.getAttribute('opacity');
+      if (fahnen().length !== 1 || G('cityAt')(S, ...ort)) throw new Error('keine Fahne in der Mitte');
+      const tuch = f.querySelector('path:last-child').getAttribute('fill');
+      if ([1, 3, 5].some(i => parseInt(tuch.slice(i, i + 2), 16) > 40)) throw new Error('nicht schwarz: ' + tuch);
+      const t = k => { const r = bild((ab + k) * TAKT); return [gross(), da(), waechstBis(...ort, ich), r]; };
+      const klein = t(0.03), auf = t(0.12), steht = t(0.2), halb = t(0.5), kurz = t(0.8), an = t(0.85);
+      if (!(klein[0] < 0.5 && auf[0] > 1.05 && Math.abs(steht[0] - 1) < 0.01)) throw new Error('springt nicht auf: ' + [klein[0], auf[0], steht[0]]);
+      if (!(steht[1] === 1 && halb[1] === 1 && kurz[1] > 0.02 && kurz[1] < 0.5 && an[1] === 0)) throw new Error('verblasst nicht mit der Ankunft: ' + [steht[1], halb[1], kurz[1], an[1]]);
+      if (!(steht[2] < 1 && halb[2] > 10 && halb[2] < 28 && kurz[2] > halb[2])) throw new Error('Grenze: ' + [steht[2], halb[2], kurz[2]]);
+      const weit = [0, 1, 2, 3, 4, 5].map(i => { bild((ab + 0.2 + 0.13 * i) * TAKT - (i === 5 ? 1 : 0)); return waechstBis(...ort, ich); });
+      if (!nurFallend(weit.slice(1).map((w, i) => w - weit[i])) || Math.abs(weit[5] - 30) > 0.3) throw new Error('Tempo oder Ziel: ' + weit.map(w => w.toFixed(1)));
+      if (bild((ab + 1.1) * TAKT)) throw new Error('läuft weiter');
+      return tuch;
+    };
+    const A = wiese(); A.S.players[A.ich].techs.kolonialismus = true; G('redraw')();
+    const tuch = pruefe(A, [6, 6], 0);                              // neben eigenem Gebiet
+    if (!wieNeuGezeichnet(A.ich)) throw new Error('am Ende nicht die gewohnte Grenze');
+    // zwei kurz nacheinander: die erste läuft weiter, als die zweite beginnt
+    G('tapHex')(2, 8); knopf('Feld beanspruchen').onclick();
+    bild((1.1 + 0.5) * TAKT); const erste = waechstBis(2, 8, A.ich);
+    G('tapHex')(2, 9); knopf('Feld beanspruchen').onclick();
+    if ($('map').querySelectorAll('.bw-feld').length !== 2 || Math.abs(G('ui').lauf.liste.length - 2) > 0) throw new Error('die erste ist fort');
+    if (![...$('map').querySelectorAll('.bw-grenze [fill-opacity="1"]')].some(el => ecken(el.getAttribute('d').split('Z')[0]).some(e => Math.abs(Math.hypot(e[0] - mitte(2, 8)[0], e[1] - mitte(2, 8)[1]) - erste) < 0.2))) throw new Error('die erste fängt von vorn an');
+    bild(4 * TAKT); if (!wieNeuGezeichnet(A.ich)) throw new Error('zwei auf einmal: am Ende nicht die gewohnte Grenze');
+    const V = expSpiel([['venedig', 'basis'], ['russland', 'basis']]), vi = V.cur, gebiet = G('reichsFelder')(V);
+    const frei = V.map.rows.flatMap((z, r) => [...z].map((_, c) => [r, c])).find(([r, c]) => !G('claimSiteError')(V, r, c, gebiet) && !G('armyAt')(V, r, c));
+    pruefe({ S: V, ich: vi }, frei, 4);
+    console.log('       Tuch ' + tuch + ' · Griechenland mit Kolonialismus und Venedig');
+  }));
+});
+step('v125: Sklaverei – über jeder Stadt, die opfert, knallt eine Peitsche, sonst nirgends; die Scheibe zuckt; „In allen Städten opfern" trifft alle', () => {
+  mitAnimation(100000, () => mitFilm(bild => {
+    const { S, ich, cap } = wiese(), p = S.players[ich];
+    p.techs.sklaverei = true; cap.pop = 4;
+    const stadt = (id, r, c, pop) => ({ id, owner: ich, r, c, pop, cap: false, grown: 0, born: 0 });
+    S.cities.push(stadt(801, 2, 3, 3), stadt(802, 9, 0, 2), stadt(803, 9, 9, 1)); G('redraw')();
+    const peitschen = () => [...$('map').querySelectorAll('.bw-peitsche')].map(g => g.getAttribute('transform').match(/[\d.]+/g).map(Number));
+    // wo die Spitze gerade ist: der Riemen läuft zu ihr hin und wieder zurück, sie liegt also in der Mitte seiner Punkte
+    const spitze = (n = 0) => {
+      const g = $('map').querySelectorAll('.bw-peitsche')[n], links = /scale\(-1,1\)/.test(g.firstChild.getAttribute('transform') || ''), pkt = ecken(g.querySelector('path[fill="#4a3220"]').getAttribute('d').replace('Z', ''));
+      const [x, y] = pkt[pkt.length / 2]; return [links ? -x : x, y];
+    };
+    G('tapHex')(cap.r, cap.c); knopf('Bevölkerung opfern').onclick();
+    if (cap.pop !== 3 || peitschen().length !== 1 || !nahBei(peitschen()[0], mitte(cap.r, cap.c))) throw new Error('keine Peitsche an der Hauptstadt: ' + JSON.stringify(peitschen()));
+    if (!$('sheet').classList.contains('open')) throw new Error('das Stadtblatt ist zu');
+    const ruht = () => /^translate\(-?0\.00,-?0\.00\)$/.test($('map').querySelector('.bw-stadt').getAttribute('transform')), e = G('ui').lauf.liste[0], t = k => bild(e.ab - 5e6 + k * TAKT);
+    t(0.1); const holt = Math.hypot(...spitze()); if (!ruht()) throw new Error('zuckt vor dem Knall');
+    t(0.4); const trifft = Math.hypot(...spitze());
+    t(0.44); if (ruht()) throw new Error('die Stadt zuckt nicht');
+    if (!(holt > 60 && trifft < 24)) throw new Error('trifft nicht: Spitze erst ' + holt.toFixed(0) + ', beim Knall ' + trifft.toFixed(0) + ' von der Stadt');
+    if (t(0.86) || +$('map').querySelector('.bw-peitsche').getAttribute('opacity') !== 0 || !ruht()) throw new Error('vergeht nicht');
+    // alle Städte: jede, in der es geht – die mit 1 Bevölkerung und die, die schon geopfert hat, nicht –, dicht nacheinander
+    G('closeSheet')(); $('a-abil').onclick(); knopf('In allen Städten opfern').onclick();
+    const alle = G('ui').lauf.liste;
+    if (alle.map(x => x.id).join() !== '801,802' || alle.some(x => x.art !== 'peitsche') || !(alle[1].ab > alle[0].ab && alle[1].ab - alle[0].ab < 0.2 * TAKT)) throw new Error('alle: ' + JSON.stringify(alle));
+    // am linken Kartenrand kommt sie von rechts, sonst wäre die Hand außerhalb der Karte
+    bild(alle[1].ab - 5e6 + 0.1 * TAKT);
+    if (!(spitze(0)[0] < 0 && spitze(1)[0] > 0)) throw new Error('Seite: ' + spitze(0) + ' / ' + spitze(1));
+    // Wachsen und Bauen knallen nicht
+    G('closeSheet')(); bild(9 * TAKT); G('tapHex')(cap.r, cap.c); knopf('Bevölkerungswachstum').onclick(); knopf('Armee bauen').onclick();
+    if (G('ui').lauf || $('map').querySelector('.bw-peitsche')) throw new Error('Peitsche ohne Opfer');
+    console.log(`       Spitze ${holt.toFixed(0)} → ${trifft.toFixed(0)} Einheiten von der Stadtmitte (Scheibe 15) · dann 2 Städte auf einmal`);
+  }));
+});
+step('v125: Opfern in einer Stadt, die das Blatt verdeckt – es weicht aus, bis die Peitsche verklungen ist, und kommt wieder; verdeckt es sie nicht, bleibt es stehen', () => {
+  mitAnimation(100000, () => mitUhr(uhr => mitFilm(bild => {
+    const { S, ich, cap } = wiese(), blatt = $('sheet'), weg = () => blatt.classList.contains('weg');
+    S.players[ich].techs.sklaverei = true; cap.pop = 9;
+    const opfern = () => { cap.sacrificed = 0; G('tapHex')(cap.r, cap.c); knopf('Bevölkerung opfern').onclick(); return G('ui').lauf.liste.slice(-1)[0]; };
+    // hier misst jedes Element gleich groß – das Blatt liegt also über allem
+    const e = opfern(), ende = e.ab - 5e6 + 0.85 * TAKT;
+    if (!weg() || !blatt.classList.contains('open') || e.ab - 5e6 !== G('BW_BLATT_MS')) throw new Error('weicht nicht aus: ' + blatt.className);
+    uhr(ende - 1); if (!weg()) throw new Error('kommt zu früh wieder');
+    uhr(1); if (weg() || !blatt.classList.contains('open') || !knopf('Bevölkerung opfern').disabled) throw new Error('kommt nicht wieder: ' + blatt.className);
+    // wer inzwischen etwas anderes antippt, hat dessen Blatt; geschlossen bleibt geschlossen
+    bild(2 * TAKT); opfern(); if (!weg()) throw new Error('weicht nicht noch einmal aus');
+    G('tapHex')(2, 9); if (weg() || !knopf('Stadt gründen')) throw new Error('das neue Blatt ist nicht da');
+    uhr(3 * TAKT); if (weg() || !knopf('Stadt gründen')) throw new Error('danach: ' + blatt.className);
+    bild(4 * TAKT); opfern(); G('closeSheet')(); uhr(3 * TAKT); if (weg() || blatt.classList.contains('open')) throw new Error('geht wieder auf');
+    // daneben bleibt es, wo es ist
+    bild(6 * TAKT); blatt.getBoundingClientRect = () => ({ left: 2000, top: 0, width: 300, height: 300 });
+    try { opfern(); if (weg() || !blatt.classList.contains('open')) throw new Error('weicht ohne Grund aus'); } finally { delete blatt.getBoundingClientRect; }
+    if (!/\.sheet\.open\.weg\{transform:translateY\(130%\)/.test(fs.readFileSync(__dirname + '/css/style.css', 'utf8'))) throw new Error('Stil fehlt');
+  })));
+});
+step('v125: eine Armee zieht ihren Weg Feld für Feld – erst schneller, dann langsamer, um ein Hindernis herum; danach steht sie wie immer', () => {
+  mitAnimation(100000, () => mitFilm(bild => {
+    const { S, ich } = wiese(), a = { id: 7301, owner: ich, r: 9, c: 6, mp: 11, born: 0 };
+    S.map.rows = S.map.rows.map((z, r) => r > 5 ? z.slice(0, 8) + 'M' + z.slice(9) : z);      // ein Meerarm von unten bis Zeile 6
+    S.armies = [a]; G('redraw')();
+    const ziel = [9, 10], weg = G('armyPath')(S, a, ...ziel);
+    if (!weg || weg.length < 8) throw new Error('kein Umweg: ' + JSON.stringify(weg));
+    G('tapHex')(9, 6); knopf('Armee bewegen').onclick(); G('tapHex')(...ziel);
+    if (a.r !== 9 || a.c !== 10 || armeeGezeichnet(...ziel, ich) || armeeGezeichnet(9, 6, ich)) throw new Error('steht zusätzlich still');
+    if (!nahBei(armeeZieht()[0], mitte(9, 6)) || $('map').querySelector('.anim-spur')) throw new Error('beginnt nicht, wo sie stand, oder zieht eine Spur');
+    const dauer = G('ui').lauf.liste[0].dauer, N = 60, orte = [];
+    for (let i = 0; i <= N; i++) { bild(dauer * TAKT * i / N); orte.push(armeeZieht()[0]); }
+    // jedes Feld des Wegs, in dieser Reihenfolge, und nie eines daneben
+    const feld = ([x, y]) => S.map.rows.flatMap((z, r) => [...z].map((_, c) => [r, c])).reduce((b, f) => { const d = Math.hypot(...mitte(...f).map((v, j) => v - [x, y][j])); return d < b.d ? { d, f } : b; }, { d: 1e9 }).f.join('/');
+    const besucht = orte.map(feld).filter((f, i, l) => !i || f !== l[i - 1]);
+    if (besucht.join(' ') !== weg.map(f => f.join('/')).join(' ')) throw new Error('Weg: ' + besucht.join(' ') + ' statt ' + weg.map(f => f.join('/')).join(' '));
+    // Tempo: bis zur Mitte immer schneller, danach immer langsamer
+    const v = orte.slice(1).map((o, i) => Math.hypot(o[0] - orte[i][0], o[1] - orte[i][1])), glatt = [0, 1, 2, 3, 4, 5].map(i => v.slice(i * 10, i * 10 + 10).reduce((x, y) => x + y));
+    if (!(glatt[0] < glatt[1] && glatt[1] < glatt[2] && glatt[3] > glatt[4] && glatt[4] > glatt[5]) || v[0] > 1 || v[N - 1] > 1) throw new Error('Tempo: ' + glatt.map(x => x.toFixed(0)).join(' '));
+    if (!nahBei(orte[N], mitte(...ziel)) || bild(dauer * TAKT + 1)) throw new Error('kommt nicht an');
+    // der Punkt für übrige Bewegung zieht mit; nach dem nächsten Zeichnen steht sie wie jede Armee
+    if (a.mp <= 0 || !$('map').querySelector('.anim-armee circle')) throw new Error('der Punkt fehlt');
+    G('redraw')(); if (armeeZieht().length || !armeeGezeichnet(...ziel, ich)) throw new Error('nach dem Zeichnen');
+    console.log('       ' + besucht.join(' → ') + ' · je Sechstel der Zeit ' + glatt.map(x => x.toFixed(0)).join(' '));
+  }));
+});
+step('v125: weiterziehen, bevor sie da ist – von dort, wo sie gerade ist; ein Zeichnen zwischendurch ändert nichts; über einer Stadt liegt sie oben', () => {
+  mitAnimation(100000, () => mitFilm(bild => {
+    const { S, ich } = wiese(), a = { id: 7302, owner: ich, r: 2, c: 2, mp: 6, born: 0 };
+    S.armies = [a]; G('redraw')();
+    const ziehen = (r, c) => { G('ui').army = a; G('tapHex')(r, c); };
+    ziehen(2, 5); const e = G('ui').lauf.liste[0];
+    bild(0.5 * e.dauer * TAKT); const hier = armeeZieht()[0];
+    G('redraw')(); G('tapHex')(9, 9); if (!nahBei(armeeZieht()[0], hier)) throw new Error('springt beim Zeichnen');
+    ziehen(4, 6);
+    if (!nahBei(armeeZieht()[0], hier, 2) || armeeZieht().length !== 1 || a.r !== 4) throw new Error('springt beim Weiterziehen: ' + hier + ' → ' + armeeZieht()[0]);
+    if (bild(4 * TAKT) || !nahBei(armeeZieht()[0], mitte(4, 6))) throw new Error('kommt nicht am zweiten Ziel an');
+    // Luftwaffe über eine fremde Stadt hinweg: über deren Scheibe gezeichnet, sonst darunter
+    const oben = () => { const g = $('map').querySelector('.anim-armee'), k = [...$('map').querySelectorAll('circle[r="15"]')].pop(); return !!(k.compareDocumentPosition(g) & 4); };
+    a.r = 6; a.c = 12; a.mp = 9; G('redraw')(); ziehen(6, 11); if (oben()) throw new Error('liegt über den Städten');
+    bild(6 * TAKT); a.r = 6; a.c = 12; a.mp = 9; S.players[ich].techs.luftwaffe = true; G('redraw')(); ziehen(6, 16);
+    if (!oben() || !G('ui').lauf.liste[0].weg.some(([r, c]) => r === 6 && c === 14)) throw new Error('fliegt nicht über der Stadt');
+  }));
+});
+step('v125: „Schnell" braucht zwei Drittel der Zeit; bei „Keine", reduzierter Bewegung und auf dem Analysebrett steht gleich das Ergebnis, wie bis v124', () => {
+  // gründen, beanspruchen, opfern, ziehen – und nach jeder Aktion, was sich bewegt und wie lange
+  const alles = () => {
+    const { S, ich, cap } = wiese(), p = S.players[ich], out = [];
+    p.techs.kolonialismus = p.techs.sklaverei = true; cap.pop = 3; S.armies = [{ id: 7303, owner: ich, r: 2, c: 2, mp: 3, born: 0 }]; G('redraw')();
+    const merke = () => { const L = G('ui').lauf; out.push(L ? L.liste.map(e => e.art + ':' + Math.round(e.takt * e.dauer / 1000)).join() : ''); };
+    G('tapHex')(6, 9); knopf('Stadt gründen').onclick(); merke(); G('ui').lauf = null;
+    G('tapHex')(1, 12); knopf('Feld beanspruchen').onclick(); merke(); const blatt = $('sheet').classList.contains('open'); G('ui').lauf = null;
+    G('tapHex')(cap.r, cap.c); knopf('Bevölkerung opfern').onclick(); merke(); G('ui').lauf = null;
+    G('tapHex')(2, 2); knopf('Armee bewegen').onclick(); G('tapHex')(2, 5); merke();
+    const still = !$('map').querySelector('.bw-grenze, .bw-feld, .bw-peitsche, .anim-armee'), da = armeeGezeichnet(2, 5, ich) && !!G('cityAt')(S, 6, 9) && S.bought[ich].includes('1,12') && cap.pop === 2;
+    G('closeSheet')(); G('ui').lauf = null;
+    return { out, still, da, blatt };
+  };
+  const lauf = (stufe, ms = 100000) => mitAnimation(ms, () => mitFilm(alles), stufe);
+  const langsam = lauf('langsam'), schnell = lauf('schnell'), zahl = o => o.out.map(x => +x.split(':')[1]);
+  if (langsam.out.map(x => x.split(':')[0]).join() !== 'stadt,feld,peitsche,zug' || langsam.still || langsam.blatt) throw new Error('langsam: ' + JSON.stringify(langsam));
+  if (zahl(langsam).some((n, i) => Math.abs(n / zahl(schnell)[i] - 1.5) > 0.02)) throw new Error('schnell: ' + schnell.out + ' statt zwei Drittel von ' + langsam.out);
+  // in Sekunden beim echten ANIM_MS (900): alles zwischen 0,7 und 1,6 s – zu merken, aber nicht zum Warten
+  if (zahl(langsam).some(n => n * 9 < 700 || n * 9 > 1700)) throw new Error('Dauer: ' + zahl(langsam).map(n => n * 9 + ' ms'));
+  const ruhig = o => o.still && o.da && o.blatt && o.out.every(x => !x);
+  if (!ruhig(lauf('aus'))) throw new Error('„Keine": ' + JSON.stringify(lauf('aus')));
+  const mm = window.matchMedia;
+  window.matchMedia = q => ({ matches: /reduce/.test(q) });
+  try { if (!ruhig(lauf('langsam'))) throw new Error('reduzierte Bewegung'); } finally { window.matchMedia = mm; }
+  const an = G('AN');
+  SET('AN', {}); try { if (!mitAnimation(100000, () => !G('bwAn')())) throw new Error('auf dem Analysebrett'); } finally { SET('AN', an); }
+  console.log('       in Millisekunden bei „Langsam": ' + langsam.out.map(x => x.split(':')[0] + ' ' + x.split(':')[1] * 9).join(', '));
+});
+step('v125: der Zug einer KI – dieselben Bewegungen in ihren Szenen, die Szene wartet darauf; Spur entlang des Wegs, kein Gold über der wachsenden Grenze', () => {
+  mitAnimation(100000, () => mitFilm(bild => {
+    const { S, ich, er } = wiese('bot'), echt = G('botTurn'), heim = G('capitalOf')(S, er), p = S.players[er];
+    p.techs.kolonialismus = p.techs.sklaverei = true; heim.pop = 4;
+    S.armies = [{ id: 7304, owner: er, r: 6, c: 14, mp: 0, born: 0 }];         // steht in der Hauptstadt, Bewegung erst im Zug
+    SET('botTurn', (X, i) => {
+      if (i !== er) return;
+      G('foundCity')(X, i, 6, 11); G('claimTile')(X, i, 2, 9); G('sacrifice')(X, i, heim);
+      const a = X.armies.find(q => q.id === 7304); a.mp = 3; G('moveArmy')(X, a, 9, 14);
+    });
+    const takte = [], zeitgeber = window.setTimeout;
+    window.setTimeout = (f, ms) => { if (f === G('animNext')) takte.push(ms / TAKT); return 0; };
+    let zeit = 0;
+    try {
+      zugEnde(); if (!G('ui').anim) zugEnde();
+      const L = G('ui').anim; if (!L || S.cur !== er) throw new Error('kein Nachspiel');
+      if (L.szenen.map(s => s.art).join() !== 'gruenden,feld,opfer,zug') throw new Error('Szenen: ' + L.szenen.map(s => s.art));
+      const da = q => $('map').querySelectorAll(q).length;
+      // gründen: die Grenze wächst, weder Gold noch Ring; ein Zeichnen dazwischen setzt fort
+      if (!da('.bw-grenze') || goldFelder() || da('.anim-ring')) throw new Error('gründen');
+      bild(0.5 * TAKT); const w = waechstBis(6, 11, er); G('redraw')(); if (Math.abs(waechstBis(6, 11, er) - w) > 0.1 || !(w > 20 && w < 79)) throw new Error('nach dem Zeichnen: ' + w);
+      zeit = 2; bild(zeit * TAKT); G('animNext')();
+      if (da('.bw-feld') !== 1 || goldFelder()) throw new Error('beanspruchen: keine Fahne');
+      zeit = 4; bild(zeit * TAKT); G('animNext')();
+      if (da('.bw-peitsche') !== 1 || da('.bw-stadt') !== 1 || $('map').querySelector('.anim-marke').textContent !== '−1' || goldFelder() !== 1) throw new Error('opfern: keine Peitsche');
+      zeit = 6; bild(zeit * TAKT); G('animNext')();
+      const spur = () => $('map').querySelector('.anim-spur').getAttribute('points').split(' ').length;
+      const weg = G('ui').anim.szenen[3].lauf.liste[0].weg; if (weg.length !== 4 || spur() > 2) throw new Error('ziehen: ' + JSON.stringify(weg));
+      bild((zeit + 0.4) * TAKT); const halb = spur(); bild((zeit + 2) * TAKT);
+      if (!(halb > 2 && spur() > halb) || !nahBei(armeeZieht()[0], mitte(9, 14)) || goldFelder() !== 1) throw new Error('die Spur folgt nicht: ' + [halb, spur()]);
+      // jede Szene dauert, bis ihre Bewegung vorbei ist und noch etwas dazu
+      const L2 = L.szenen.map(s => G('bwDauer')(s.lauf));
+      if (takte.length !== 4 || takte.some((x, i) => x < L2[i] + 0.19) || Math.abs(takte[3] - 1.4) > 0.01) throw new Error('Takt: ' + takte.map(x => x.toFixed(2)) + ' zu ' + L2.map(x => x.toFixed(2)));
+      G('endAnim')();
+      if (G('ui').anim || $('map').querySelector('.anim-armee, .bw-feld, .bw-peitsche, .bw-grenze')) throw new Error('danach steht noch etwas');
+      if (S.cur !== ich) throw new Error('nicht wieder dran');
+      console.log('       Takte je Szene ' + takte.map(x => x.toFixed(2)).join(' ') + ' (bis v124: 1 1 1 1.4)');
+    } finally { window.setTimeout = zeitgeber; SET('botTurn', echt); }
+  }));
+});
+step('v125: „Zug beenden", eine neue Partie und „Rückgängig" beenden, was sich noch bewegt; das Fenster von Kapitel 1 zeigt das Gründen wie das Spiel', () => {
+  mitAnimation(100000, () => mitFilm(bild => {
+    const { S, ich } = wiese(), a = { id: 7305, owner: ich, r: 2, c: 2, mp: 3, born: 0 };
+    S.armies = [a]; G('ui').army = a; G('tapHex')(2, 5);
+    if (!armeeZieht().length) throw new Error('Voraussetzung');
+    G('ui').confirmedEnd = true; $('a-end').onclick();
+    if (G('ui').lauf || armeeZieht().length || S.cur === ich) throw new Error('nach „Zug beenden"');
+    // eine neue Partie, während sich noch etwas bewegt
+    const B = wiese(); G('tapHex')(6, 9); knopf('Stadt gründen').onclick(); wiese(); if (G('ui').lauf || $('map').querySelector('.bw-grenze') || bild(0.1 * TAKT)) throw new Error('nach einer neuen Partie');
+    // Rückgängig tauscht den Spielstand aus
+    G('prefs').zurueck = true;
+    const S1 = lehrStart(1); lehrWeg('start1');
+    S1.players[S1.cur].res = { sci: 0, food: 40, coins: 0 }; G('redraw')();
+    const platz = S1.map.rows.flatMap((z, r) => [...z].map((_, c) => [r, c])).find(([r, c]) => !G('canFound')(S1, S1.cur, r, c));
+    G('tapHex')(...platz); knopf('Stadt gründen').onclick(); if (!G('ui').lauf) throw new Error('Voraussetzung 2');
+    $('hud-undo').onclick();
+    if (G('ui').lauf || $('map').querySelector('.bw-grenze') || G('cityAt')(G('S'), ...platz)) throw new Error('nach „Rückgängig"');
+    // Kapitel 1: erst die Stadt, dann ihre Grenze
+    lehrStart(1); while (!/bringt auch sie den Ertrag/.test(G('ui').lehr.offen.schritte[G('ui').lehr.schritt || 0].text)) $('lpop-ok').onclick();
+    const [g, dauer, zeichne] = lfRechnen(G('ui').lehr.offen.schritte[G('ui').lehr.schritt]);
+    const weite = t => { zeichne(t); const el = [...g.querySelectorAll('.bw-grenze > g:not(:first-child) [fill-opacity="1"]')].filter(sichtbar), x = mitte(3, 4); return Math.max(0, ...el.flatMap(e => e.getAttribute('d').split('Z').filter(Boolean).flatMap(q => ecken(q))).map(q => Math.hypot(q[0] - x[0], q[1] - x[1]))); };
+    zeichne(100); const vorher = lfBild(g).staedte.length; zeichne(230); const gleichDa = lfBild(g).staedte.length;
+    if (vorher !== 1 || gleichDa !== 3 || !(weite(250) < 17 && weite(500) > 30 && weite(500) < 75 && weite(800) > weite(500))) throw new Error('Fenster: ' + [vorher, gleichDa, weite(250), weite(500), weite(800)]);
+    G('lehrAus')();
+  }));
+  frischesSpiel();
 });
 
 step('kein abgefangener Fehler im Zugablauf', () => {

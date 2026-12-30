@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Required Notice: Copyright 2026 Thomas Pantle
 const fs=require('fs'), vm=require('vm'), dir='.';
 for (const f of ['js/data.js','js/hex.js','js/tiles.js'])
   vm.runInThisContext(fs.readFileSync(dir+'/'+f,'utf8'));
