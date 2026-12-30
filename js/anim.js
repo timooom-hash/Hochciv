@@ -9,7 +9,8 @@
    „Animationen": Langsam (ab Werk), Schnell (der Takt von v94), Keine.
 
    Dieser Teil kennt keine Oberfläche (test.js lädt ihn): Er nimmt einen Zug auf und macht
-   daraus Szenen. Gezeichnet und abgespielt wird in js/ui/turns.js (playAnim, animMarks).
+   daraus Szenen. Gezeichnet und abgespielt wird in js/ui/turns.js (playAnim, animMarks), was sich
+   dabei auf der Karte bewegt, in js/ui/bewegung.js (v125).
 
    Aufnahme (animAufnahme): Jede Aktion schreibt ins Protokoll, Klasse 'act' – forschen,
    gründen, wachsen, Armee bauen oder ziehen, Macht kaufen, Straßen … Genau dann wird der
@@ -24,8 +25,9 @@
    einmal). Was die Aktion war, sagt der Unterschied zum Stand davor (animUnterschied) – oder,
    wo der täuschen würde, die Aktion selbst: `log(S, 'act', satz, art)` (eine Armee des Kolosses
    ist nicht „gebaut", das Pentagon „kauft" keine Macht). Gezeigt wird alles, was die Aktion
-   geändert hat (animDetails): eine gezogene Armee gleitet vom Feld davor aufs neue. Was sich
-   nicht zuordnen lässt, zeigt den Satz aus dem Protokoll. */
+   geändert hat (animDetails): eine gezogene Armee zieht seit v125 ihren Weg entlang (animWeg)
+   statt geradeaus aufs neue Feld. Was sich nicht zuordnen lässt, zeigt den Satz aus dem
+   Protokoll. */
 
 let ANIM_MS = 900;                     // Takt einer Szene bei „Schnell" (Langsam: × 1,5, js/ui/turns.js); Tests: 0 = nichts abspielen
 
@@ -141,6 +143,13 @@ function animDetails(s) {
   s.n = s.art === 'gruenden' ? staedte.length : s.art === 'armee' || s.art === 'gratisarmee' ? armeen.length
     : s.art === 'zug' ? s.zuege.length : s.art === 'wachsen' || s.art === 'opfer' ? s.marken.length
       : s.art === 'strasse' ? strassen.length : s.felder.length;
+}
+/* Der Weg einer gezogenen Armee (v125): `X` ist der Stand davor, `a` die Armee darin, (r, c) ihr neues Feld. Gerechnet
+   mit der Bewegung, die sie da hatte; Bots bekommen ihre erst mitten im Zug (botTurn), nach dem Bild davor – dann mit
+   der vollen. Findet sich so keiner, bleibt die gerade Linie. */
+function animWeg(X, a, r, c) {
+  const voll = Object.assign({}, a, { mp: moveAllowance(X, a.owner), halted: false });
+  return armyPath(X, a, r, c) || armyPath(X, voll, r, c) || [[a.r, a.c], [r, c]];
 }
 const animTechNamen = s => s.techs.map(k => (k === 'singularitaet' ? SINGULARITY : TECH_BY_KEY[k] || { n: k }).n).join(', ');
 /* Der Satz zur Szene – erst beim Zeigen übersetzt (die Sprache kann wechseln). `wer` ist der

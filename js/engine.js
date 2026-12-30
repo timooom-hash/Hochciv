@@ -1423,19 +1423,53 @@ function tradeRoutes(S, pi) {
   out.count = out.rail + out.road;
   return out;
 }
-function armyReach(S, army) {
+// Wie weit eine Armee kommt: jedes Feld auf ihren Wegen mit den Kosten bis dorthin – auch die, die sie nur durchquert
+function armyCosts(S, army) {
   const pi = army.owner;
-  const raw = reachable(army.r, army.c, moveBudget(army),
+  return reachable(army.r, army.c, moveBudget(army),
     (r, c) => canPass(S, pi, r, c) ? (zocStop(S, pi, r, c) ? 'stop' : true) : false,
     (r1, c1, r2, c2) => moveCost(S, r1, c1, r2, c2));
+}
+function armyReach(S, army) {
+  const pi = army.owner;
   // Felder, auf denen die Armee nicht anhalten darf (Meer ohne Panzerschiff/Luftwaffe),
   // sind zwar durchquerbar, aber keine gültigen Zielfelder.
   const out = new Map();
-  for (const [k, v] of raw) {
+  for (const [k, v] of armyCosts(S, army)) {
     const [r, c] = unkey(k);
     if (canStop(S, pi, r, c)) out.set(k, v);
   }
   return out;
+}
+/* Der Weg, den eine Armee nach (r, c) nimmt (v125, für die Bewegung auf der Karte): die Felder von ihrem bis zum Ziel,
+   beide dabei – oder null, wenn sie nicht hinkommt. Es ist der billigste, also derselbe, dessen Kosten armyReach nennt;
+   unter gleich billigen der, der am nächsten an der geraden Linie bleibt. Rückwärts vom Ziel gesucht: Vorgänger ist
+   ein Nachbar, von dem aus genau die Kosten dieses Felds herauskommen – beim letzten Schritt mit dem Rest der Bewegung
+   (reachable) stünde dort das ganze Budget, dann zählt, was der Schritt wirklich kostet. Jeder Vorgänger liegt näher
+   am Start, also endet die Suche immer. Durch eine Kontrollzone hindurch führt kein Weg. Die Regeln brauchen ihn nicht:
+   moveArmy versetzt die Armee wie eh und je. */
+function armyPath(S, army, r, c) {
+  const pi = army.owner, budget = moveBudget(army), kosten = armyCosts(S, army), start = key(army.r, army.c);
+  if (!kosten.has(key(r, c))) return null;
+  const bis = k => k === start ? 0 : kosten.get(k);
+  const [ax, ay] = hexCenter(army.r, army.c, 1), [bx, by] = hexCenter(r, c, 1);
+  const abseits = (rr, cc) => { const [x, y] = hexCenter(rr, cc, 1); return Math.abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)); };
+  const weg = [[r, c]];
+  while (key(...weg[0]) !== start) {
+    const [hr, hc] = weg[0], ziel = bis(key(hr, hc));
+    let best = null;
+    for (const [nr, nc] of neighbors(hr, hc)) {
+      const k = key(nr, nc), d = bis(k);
+      if (d == null || d >= ziel || (k !== start && zocStop(S, pi, nr, nc))) continue;
+      const summe = mpRound(d + moveCost(S, nr, nc, hr, hc));
+      if (Math.abs(Math.min(summe, budget) - ziel) > 1e-9) continue;
+      const seite = abseits(nr, nc);
+      if (!best || summe < best.summe || (summe === best.summe && seite < best.seite - 1e-9)) best = { feld: [nr, nc], summe, seite };
+    }
+    if (!best) return null;
+    weg.unshift(best.feld);
+  }
+  return weg;
 }
 function moveArmy(S, army, r, c) {
   const hunger = feedFirst(S, army.owner); if (hunger) return hunger;   // erst versorgen (v120)
