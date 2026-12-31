@@ -4059,7 +4059,7 @@ const cityPlace = (S, pi, cap) => within(cap.r, cap.c, 9).find(([r, c]) =>
       // settleGain mit vorab gerechnetem Einkommen = ohne (die KI rechnet es einmal je Zug)
       const cap = capitalOf(S, S.cur);
       if (cap) {
-        const vorher = income(S, S.cur);
+        const vorher = baseIncome(S, S.cur);
         for (const [r, c] of within(cap.r, cap.c, 2))
           if (JSON.stringify(settleGain(S, S.cur, r, c, vorher)) !== JSON.stringify(settleGain(S, S.cur, r, c))) gainAnders++;
       }
@@ -4863,6 +4863,83 @@ const spielArt = mode => mode === 'duell'
   eq(after.sci === 0 && after.coins === 0, true, 'Revolution: Hauptstadt und Umland produzieren nichts');
   eq(after.food, -4, 'Revolution: Nahrung wird trotzdem verbraucht');
   eq(before.sci > 0, true, 'Vergleichswert war vorher positiv');
+}
+/* Ertrag des nächsten Zugs (v126, gemeldet vom Autor): gerechnet für die Runde, in der er kommt – bis v125 mit dem Ereignis
+   von jetzt, bei Piraterie also ohne die Meeresfelder. Die eine Prüfung, auf die es ankommt: Was angekündigt ist, bekommt
+   dann auch jeder – wer schon gezogen hat, in der nächsten Runde, wer noch kommt, in dieser. */
+{
+  const partie = () => {
+    const S = newGame({ seed: 11, events: true, eventMode: 'hard', wonders: true, players: ['griechenland', 'england', 'russland', 'wikinger'].map(civ => ({ civ, kind: 'human' })) });
+    S.round = 4; S.event = null; S.evNext = null;
+    S.cities.forEach((c, i) => { c.pop = 3 + i; });
+    S.players.forEach(p => { p.techs.containerlogistik = p.techs.mathematik = true; });
+    // jedes Reich mit allen sechs Geländearten, auf dem Rest der Karte beansprucht
+    const frei = new Map();
+    S.map.rows.forEach((z, r) => [...z].forEach((t, c) => { if (TERRAIN[t] && !isOff(t) && !cityAt(S, r, c)) (frei.get(t) || frei.set(t, []).get(t)).push(key(r, c)); }));
+    S.players.forEach((_, i) => { S.bought[i] = Object.values(EVENT_TERRAIN).map(t => (frei.get(t) || [])[i * 3]).filter(Boolean); });
+    return S;
+  };
+  const zug = S => { S.players.forEach(p => { p.power = 0; }); endTurn(S); const p = S.players[S.cur]; return [S.cur, [p.res.sci, p.foodRaw, p.res.coins]]; };
+  const still = { row: 1, col: 0, k: null }, runde = Object.keys(EVENT_TERRAIN).concat('hungersnot', 'wirtschaftskrise', 'revolution');
+  const ansage = S => S.players.map((_, i) => nextBreakdown(S, i).total), wer = partie(), folge = [0, 1, 2, 3].sort((a, b) => turnPosition(wer, a) - turnPosition(wer, b));
+  const falsch = [], anders = new Set();
+  for (const k of runde) for (const dran of [0, 1, 3]) {
+    const S = partie(); S.cur = folge[dran]; setEvent(S, k); S.evNext = still;
+    const vorher = JSON.stringify(S), soll = ansage(S), jetzt = S.players.map((_, i) => incomeBreakdown(S, i).total);
+    if (JSON.stringify(S) !== vorher) falsch.push(k + ': Spielstand verändert');
+    if (JSON.stringify(soll[S.cur]) !== JSON.stringify(jetzt[S.cur])) anders.add(k);
+    for (let n = 0; n < 4; n++) { const [i, y] = zug(S); if (JSON.stringify(y) !== JSON.stringify(soll[i])) falsch.push(`${k}, dran ${dran}: Reich ${i} ${y} statt ${soll[i]}`); }
+  }
+  eq(falsch, [], `Ertrag nächster Zug: bei ${runde.length} Ereignissen und drei Plätzen in der Zugfolge bekommt jedes Reich genau das Angekündigte`);
+  eq([...anders].sort(), runde.slice().sort(), 'und bei jedem ist es ein anderer als mit dem Ereignis der Runde');
+  // Piraterie, wie gemeldet: die Meeresfelder stehen in der Übersicht, mit Ertrag
+  {
+    const S = partie(); setEvent(S, 'piraterie');
+    const meer = b => b.rows.find(r => r.key === 'M'), a = meer(nextBreakdown(S, S.cur)), b = meer(incomeBreakdown(S, S.cur));
+    eq([a.count > 0, a.y[2] > 0, b.y], [true, true, [0, 0, 0]], `Piraterie: ${a.count} Meeresfelder bringen nächsten Zug ${a.y.join('/')}, nur in dieser Runde nichts`);
+  }
+  // Tadsch Mahal: die Verdopplung gehört in die nächste Runde, nicht in die übernächste
+  {
+    const S = partie(), pi = S.cur; S.evNext = still;
+    const einfach = nextBreakdown(S, pi).total;
+    S.players[pi].doubleIncome = S.round + 1;
+    const doppelt = nextBreakdown(S, pi).total;
+    let y; for (let n = 0; n < 4; n++) y = zug(S);
+    eq([doppelt, y], [einfach.map(n => 2 * n), [pi, doppelt]], 'Tadsch Mahal: angekündigt und ausgezahlt wird das Doppelte …');
+    eq([income(S, pi).coins, nextIncome(S, pi)], [doppelt[2], { sci: einfach[0], food: einfach[1], coins: einfach[2] }], '… und für den Zug danach wieder das Einfache');
+  }
+  // Orakel: Wer es befragt hat, kennt das Ereignis der nächsten Runde – für ihn zählt es mit, für die anderen nicht
+  {
+    const S = partie(), pi = S.cur, ohne = ansage(S), cap = capitalOf(S, pi);
+    S.wonders.push({ k: 'orakel', lvl: 1, owner: pi, cityId: cap.id, r: cap.r, c: cap.c });
+    eq(ansage(S), ohne, 'Orakel, noch nicht befragt: der Ertrag ohne Ereignis');
+    S.evNext = { row: 1, col: 3, k: 'piraterie' };
+    const mit = nextBreakdown(S, pi).total;
+    const fremd = Object.assign({}, S, { cur: folge[(folge.indexOf(pi) + 1) % 4] });
+    eq([JSON.stringify(mit) !== JSON.stringify(ohne[pi]), JSON.stringify(nextBreakdown(fremd, pi).total) === JSON.stringify(ohne[pi])], [true, true],
+      'befragt: für seinen Besitzer zählt die Piraterie mit, ein anderer am Zug erfährt nichts');
+    let y; for (let n = 0; n < 4; n++) y = zug(S);
+    eq([S.event.k, y], ['piraterie', [pi, mit]], '… und so kommt es dann auch');
+  }
+  // Was etwas bringt – Siedelplatz, Feld, der Wert einer Stadt für die KI –, hängt nicht am Ereignis der Runde
+  {
+    const S = partie(), pi = S.cur, cap = capitalOf(S, pi), K = { w: { sci: 1, food: 1, coins: 1, pop: 1, city: 1 }, H: 5 };
+    S.bought = {};
+    const plaetze = within(cap.r, cap.c, 5).filter(([r, c]) => isLand(S, r, c) && !cityAt(S, r, c));
+    const lage = () => JSON.stringify([plaetze.map(([r, c]) => settleGain(S, pi, r, c)), kiColonySpots(S, pi), kiCityValue(S, pi, cap, K), kiSingularityTurns(S, pi)]);
+    const ruhig = lage(), abweichend = [];
+    for (const k of runde) { setEvent(S, k); if (lage() !== ruhig) abweichend.push(k); }
+    S.event = null; S.players[pi].doubleIncome = S.round;
+    if (lage() !== ruhig) abweichend.push('Tadsch Mahal');
+    eq([abweichend, S.players[pi].doubleIncome, !!S.evMuted], [[], S.round, false], `${plaetze.length} Siedelplätze, die Felder und die Schätzungen der KI bei jedem Ereignis gleich`);
+  }
+  // Was ein Gegner im nächsten Zug aufbringt: Das Dunkle Zeitalter hält nur den von der Alchemie ab, der noch in dieser Runde zieht
+  {
+    const S = partie(); S.cur = folge[1]; S.cities.forEach(c => { c.pop = 12; }); S.players.forEach(p => { p.avail.alchemie = true; });
+    const forscht = () => [folge[0], folge[2]].map(i => kiThreatBudget(S, i) > kiCoinBudget(S, i)), sonst = forscht();
+    setEvent(S, 'dunkles_zeitalter');
+    eq([sonst, forscht()], [[true, true], [true, false]], 'Dunkles Zeitalter: Wer schon gezogen hat, forscht in seinem nächsten Zug wieder – so schätzt ihn auch die KI ein');
+  }
 }
 /* Dunkles Zeitalter, Bürgerkrieg, Atomwaffenproteste */
 {

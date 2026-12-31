@@ -811,7 +811,7 @@ step('Erträge: Zeichen je Feld nur noch im Gründungsmodus, kein eigener Umscha
   let felder = 0;
   S.map.rows.forEach((row, r) => [...row].forEach((t, c) => {
     if (G('isOff')(t)) return;
-    const y = G('tileYieldAt')(S, pi, r, c);
+    const y = G('dauerhaft')(S, pi, () => G('tileYieldAt')(S, pi, r, c));      // was es auf Dauer bringt (v126), gleich welches Ereignis gerade ist
     const soll = G('cityAt')(S, r, c) ? [] : [0, 1, 2].filter(i => y[i] > 0).map(i => i + ':' + y[i]);
     if ((ist[r + '/' + c] || []).join() !== soll.join()) falsch.push(r + '/' + c);
     if (soll.length) felder++;
@@ -3916,8 +3916,9 @@ step('v94: nach dem Zugende laufen alle Bots durch, bis du wieder dran bist – 
       const kopf = neu.findIndex(l => l.c === 'head' && l.m.includes(werIst(bi)));
       if (kopf < 0 || !prot.includes(neu[kopf].m)) throw new Error('keine Überschrift für ' + werIst(bi));
       const akt = neu.slice(kopf + 1).filter(l => l.c === 'act');
-      if (!akt.length || !prot.includes(akt[0].m)) throw new Error('keine Aktion von ' + werIst(bi) + ' im Protokoll');
+      if (akt.length && !prot.includes(akt[0].m)) throw new Error('die Aktion von ' + werIst(bi) + ' fehlt im Protokoll');
     }
+    if (!neu.some(l => l.c === 'act')) throw new Error('kein Bot hat etwas getan');      // einer allein darf es: wer überall unter 4 würfelt, tut nichts
     console.log(`       3 Bots in einem Rutsch · Runde ${S.round}, Griechenland am Zug · ${neu.filter(l => l.c === 'act').length} Aktionen im Protokoll`);
   });
 });
@@ -3964,11 +3965,12 @@ step('v94: Szene für Szene – Karte, Satz unten, Sperre; ein Tipp überspringt
       const satz = G('animText')(s, werIst(bi));
       if (!t.classList.contains('show') || !t.classList.contains('unten') || !t.classList.contains('anim')) throw new Error('kein Satz unten');
       if (t.querySelector('b').textContent !== satz || hinweis() !== 'Tippen auf die Karte überspringt') throw new Error('Satz: ' + t.textContent);
-      // die Karte: der Stand nach der Szene, das Neue golden, Ringe und Marken – wo eine Grenze wächst (v125), sagt die es
-      const ohne = l => l.filter(([r, c]) => !s.lauf.liste.some(e => e.gebiet && e.ort[0] === r && e.ort[1] === c)).length;
+      // die Karte: der Stand nach der Szene, das Neue golden, Ringe und Marken – wo eine Grenze wächst (v125) oder ein Wunder entsteht (v126), sagt die es
+      const ohne = l => l.filter(([r, c]) => !s.lauf.liste.some(e => (e.gebiet || e.art === 'wunder') && e.ort[0] === r && e.ort[1] === c)).length;
       if (goldFelder() !== ohne(s.felder)) throw new Error(`${s.art}: ${goldFelder()} goldene Felder statt ${ohne(s.felder)}`);
       if ($('map').querySelectorAll('.anim-ring').length !== ohne(s.ringe)) throw new Error(s.art + ': Ringe');
       if (s.art === 'gruenden' && (ohne(s.felder) || ohne(s.ringe) || !$('map').querySelector('.bw-grenze'))) throw new Error('gründen: keine wachsende Grenze');
+      if (s.art === 'wunder' && (ohne(s.felder) || ohne(s.ringe) || !$('map').querySelector('.bw-wunder'))) throw new Error('Wunder: entsteht nicht');
       const marken = [...$('map').querySelectorAll('.anim-marke')].map(m => m.textContent).join();
       if (marken !== s.marken.map(m => m.text).join()) throw new Error(s.art + ': Marken ' + marken);
       const gleiten = new Set(s.zuege.map(z => z.id));
@@ -5539,10 +5541,12 @@ step('v117: auf Englisch – Seite, jedes Popup, jede Erklärung und das Spielen
 /* ====================================================================== v120
    Anweisungen des Autors. Hier die Oberfläche; die Regeln (erst versorgen, Siegwege der Kapitel) prüft test.js. */
 /* Eine Uhr zum Vordrehen: Zeitgeber der Oberfläche laufen erst, wenn der Schritt sie weiterdreht – so lassen sich
-   Abläufe prüfen, ohne zu warten. `uhr(ms)` dreht vor. */
+   Abläufe prüfen, ohne zu warten. `uhr(ms)` dreht vor. Jede Nummer eines Zeitgebers gibt es wie im Browser nur einmal,
+   auch über mehrere Uhren hinweg (v126): Sonst löscht die Oberfläche mit einer, die sie sich gemerkt hat, einen neuen. */
+let nr = 1e6;
 const mitUhr = fn => {
   const echt = [window.setTimeout, window.clearTimeout, window.Date.now], start = window.Date.now();
-  let jetzt = 0, nr = 1e6;
+  let jetzt = 0;
   const liste = new Map();
   window.setTimeout = (f, ms) => { liste.set(++nr, { f, um: jetzt + (ms || 0) }); return nr; };
   window.clearTimeout = id => { liste.delete(id); };
@@ -6512,8 +6516,8 @@ step('v124: Rückgängig im Tutorial bei offenem Technologiebogen – er bleibt 
    Ein Takt ist bei „Langsam" das 1,5-Fache von ANIM_MS – hier 150 s, damit kein echter Zeitgeber dazwischenkommt. */
 const TAKT = 150000;
 // Ein Spiel auf lauter Grasland: Griechenland (Mensch, Hauptstadt 6/4) gegen England (6/14)
-const wiese = kind => {
-  const S = G('newGame')({ seed: 5, players: [{ civ: 'griechenland', kind: 'human' }, { civ: 'england', kind: kind || 'human' }] });
+const wiese = (kind, mehr) => {
+  const S = G('newGame')(Object.assign({ seed: 5, players: [{ civ: 'griechenland', kind: 'human' }, { civ: 'england', kind: kind || 'human' }] }, mehr));
   SET('S', S); G('uiZuruecksetzen')();
   S.map.rows = S.map.rows.map(z => z.replace(/./g, 'G'));
   const ich = S.players.findIndex(p => p.civ === 'griechenland');
@@ -6812,6 +6816,221 @@ step('v125: „Zug beenden", eine neue Partie und „Rückgängig" beenden, was 
     if (vorher !== 1 || gleichDa !== 3 || !(weite(250) < 17 && weite(500) > 30 && weite(500) < 75 && weite(800) > weite(500))) throw new Error('Fenster: ' + [vorher, gleichDa, weite(250), weite(500), weite(800)]);
     G('lehrAus')();
   }));
+  frischesSpiel();
+});
+
+/* ====================================================================== v126
+   Anweisung des Autors: „Make some animations for the wonders please, where each wonder (upon being built) briefly appears as
+   being constructed (in the city), then it fades out. Each animation specific to the wonder"; dazu „Make sure not to add any
+   ui texts/explanations i didn't ask for". Und gemeldet: Der Ertrag des nächsten Zugs rechnete mit dem Ereignis von jetzt. */
+// Auf der Wiese, mit Weltwundern: `pool` gibt es zu bauen; `bauen` geht den Weg über die Karte und die Blätter
+const wunderWiese = (pool, kind) => {
+  const W = wiese(kind, { wonders: true }), { S, ich, cap } = W;
+  S.players[ich].res.coins = 900; cap.pop = 3; S.wpool = { 1: pool, 2: [], 3: [] };
+  const zweite = { id: 811, owner: ich, r: 9, c: 9, pop: 2, cap: false, grown: 0, born: 0 };
+  S.cities.push(zweite); G('redraw')();
+  const bauen = (k, ort = cap) => {
+    G('tapHex')(ort.r, ort.c); knopf('Weltwunder bauen').onclick();
+    const b = $('sheet-body').querySelector(`[data-w="${k}"]`); if (!b || b.disabled) throw new Error(k + ' ist nicht zu bauen');
+    b.onclick(); if (!S.wonders.some(w => w.k === k && w.cityId === ort.id)) throw new Error(k + ' steht nicht');
+  };
+  return Object.assign(W, { zweite, bauen });
+};
+const amBau = () => [...$('map').querySelectorAll('.bw-wunder')].filter(sichtbar).map(g => g.dataset.k).join();
+const deckt = q => [...$('map').querySelectorAll(q)].map(g => +g.getAttribute('opacity'));
+// Wie viele Formen einer Zeichnung gerade zu sehen sind
+const formen = g => [...g.querySelectorAll('path, rect, circle, ellipse')].filter(el => {
+  for (let x = el; x !== g; x = x.parentNode) if (x.tagName === 'defs' || x.getAttribute('display') === 'none' || +(x.getAttribute('opacity') || 1) < 0.02) return false;
+  return true;
+}).length;
+// Alles, was auf der Seite zu lesen ist, auch was vorgelesen wird
+const allerText = () => [window.document.body.textContent, ...[...window.document.querySelectorAll('[title],[aria-label]')].map(el => el.getAttribute('title') + '|' + el.getAttribute('aria-label'))].join('¶').replace(/\s+/g, ' ');
+
+step('v126: jedes Weltwunder hat seine eigene Zeichnung – erst wenig, dann mehr, dann ganz; in keinem Augenblick ein kaputter Wert, nirgends Schrift', () => {
+  const alle = G('WONDERS').map(w => w.k), BAU = G('WUNDER_BAU'), fertig = new Set(), wachsen = [];
+  if (Object.keys(BAU).sort().join() !== alle.slice().sort().join()) throw new Error('gezeichnet: ' + Object.keys(BAU));
+  for (const k of alle) {
+    const g = G('svgEl')('g'), b = G('wuBaukasten')(g), n = []; BAU[k](b);
+    for (let i = 0; i <= 66; i++) {
+      b.setze(i / 40, i / 40 * 1.5); n.push(formen(g));
+      const falsch = [...g.querySelectorAll('*')].flatMap(el => [...el.attributes]).find(a => /NaN|undefined|Infinity|null/.test(a.value));
+      if (falsch) throw new Error(`${k} bei ${i / 40}: ${falsch.name}="${falsch.value}"`);
+      if (i === 40) fertig.add(g.innerHTML.replace(/wu-\d+/g, ''));
+    }
+    if (!(n[2] < n[20] && n[20] < n[40])) throw new Error(`${k} entsteht nicht: ${n[2]} → ${n[20]} → ${n[40]} Formen`);
+    if (g.querySelector('text, title, desc, image')) throw new Error(k + ': Schrift oder Bild darin');
+    wachsen.push(`${k} ${n[2]}/${n[20]}/${n[40]}`);
+  }
+  if (fertig.size !== alle.length) throw new Error('zwei Wunder sehen gleich aus');
+  console.log('       Formen am Anfang/zur Hälfte/fertig: ' + wachsen.join(', '));
+});
+step('v126: ein Weltwunder bauen – es entsteht in seiner Stadt, steht, verblasst; Scheibe, Name und Auswahl machen ihm Platz und sind danach wieder da; kein Wort dazu', () => {
+  const bau = (stufe, ms) => mitAnimation(100000, () => mitFilm(bild => {
+    const { cap, bauen } = wunderWiese(['zeus']); $('toast').textContent = ''; $('toast').classList.remove('show'); bauen('zeus');
+    if (ms != null) bild(ms * TAKT);
+    if ($('toast').textContent || $('toast').classList.contains('show')) throw new Error('eine Meldung: ' + $('toast').textContent);
+    return { cap, bild, text: allerText(), karte: [...$('map').querySelectorAll('text')].map(t => t.textContent).join() };
+  }), stufe);
+  mitAnimation(100000, () => mitFilm(bild => {
+    const { S, ich, cap, bauen } = wunderWiese(['zeus', 'mauer']);
+    S.armies = [{ id: 7306, owner: ich, r: cap.r, c: cap.c, mp: 1, born: 0 }, { id: 7307, owner: ich, r: 2, c: 2, mp: 1, born: 0 }]; bauen('zeus');
+    const g = $('map').querySelector('.bw-wunder'), [x, y] = g.getAttribute('transform').match(/translate\((-?[\d.]+),(-?[\d.]+)\)/).slice(1).map(Number), m = mitte(cap.r, cap.c);
+    if ($('map').querySelectorAll('.bw-wunder').length !== 1 || g.dataset.k !== 'zeus' || !nahBei([x, y - 15], m)) throw new Error('nicht in der Stadt: ' + [x, y] + ' statt ' + m);
+    if (amBau() || deckt('.bw-weicht').join() !== '1,1,1,1') throw new Error('steht schon: ' + deckt('.bw-weicht'));      // Armee, Scheibe, Name, Auswahl
+    const symbol = G('SYM')[G('civOf')(S.players[ich]).sym], sterne = q => [...$('map').querySelectorAll(q)].filter(t => t.textContent === symbol).length;
+    if (sterne('.bw-weicht text') !== 2 || sterne('text') !== 4) throw new Error('die Armee in der Stadt weicht nicht, oder eine andere auch: ' + [sterne('.bw-weicht text'), sterne('text')]);      // je Umriss und Füllung
+    if (!$('map').querySelector('.bw-weicht circle[r="15"]') || !$('map').querySelector('.bw-weicht [data-name]') || !$('map').querySelector('.bw-weicht polygon[stroke="#ffffff"]')) throw new Error('was Platz macht, fehlt');
+    const da = () => +g.getAttribute('opacity'), ab = G('ui').lauf.liste[0].ab - 5e6, zeig = t => bild(ab + t * TAKT);      // erst weicht das Blatt aus
+    zeig(0.12); if (amBau() !== 'zeus' || da() !== 1 || deckt('.bw-weicht').some(o => o)) throw new Error('beginnt nicht: ' + deckt('.bw-weicht'));
+    // im Bau wird es mehr; ein Zeichnen dazwischen setzt fort, was zu sehen war; gesperrt ist nichts
+    const bild1 = () => $('map').querySelector('.bw-wunder').innerHTML.replace(/wu-\d+/g, '');
+    const wenig = formen(g); zeig(0.8); const mitten = bild1(), halb = formen(g); G('redraw')(); if (bild1() !== mitten) throw new Error('springt beim Zeichnen');
+    G('tapHex')(2, 9); if (bild1() !== mitten || !knopf('Stadt gründen')) throw new Error('sperrt die Karte');
+    G('tapHex')(cap.r, cap.c); zeig(1.5); const ganz = formen($('map').querySelector('.bw-wunder')); if (!(wenig < halb && halb < ganz) || bild1() === mitten || amBau() !== 'zeus') throw new Error('wächst nicht: ' + [wenig, halb, ganz]);
+    // es steht noch fast ein Drittel der Zeit, dann verblasst es, und die Stadt kommt wieder
+    const w = $('map').querySelector('.bw-wunder'), sicht = t => { const weiter = zeig(t); return [+w.getAttribute('opacity'), deckt('.bw-weicht')[0], weiter]; };
+    if (sicht(2.05).join() !== '1,0,true') throw new Error('steht nicht: ' + sicht(2.05));
+    const [a, b] = sicht(2.275); if (!(a > 0.4 && a < 0.6 && Math.abs(a + b - 1) < 0.01)) throw new Error('verblasst nicht: ' + [a, b]);
+    if (sicht(2.45).join() !== '0,1,false' || deckt('.bw-weicht').some(o => o !== 1)) throw new Error('am Ende: ' + sicht(2.45) + ' ' + deckt('.bw-weicht'));
+    G('redraw')(); if ($('map').querySelector('.bw-wunder, .bw-weicht') || G('ui').lauf) throw new Error('nach dem Zeichnen noch da');
+    // ein Bau, der nicht geht, zeigt nichts
+    S.players[S.cur].res = { sci: 0, food: 50, coins: 0 }; G('mitBewegung')(() => G('buildWonder')(S, S.cur, cap, 'mauer')); if (G('ui').lauf) throw new Error('ohne Bau');
+  }));
+  // kein Wort: alles Lesbare der Seite ist mit und ohne Animation dasselbe – mitten im Bau und danach
+  const ohne = bau('aus');
+  for (const ms of [0.8, 1.8, 3]) { const mit = bau('langsam', ms); if (mit.text !== ohne.text || mit.karte !== ohne.karte) throw new Error('andere Texte bei ' + ms + ' Takten'); }
+});
+step('v126: am Kartenrand rückt das Wunder ganz herein; auf kleinen Bildschirmen wird es größer, aber nicht beliebig', () => {
+  mitAnimation(100000, () => mitFilm(() => {
+    const { S, ich, cap } = wunderWiese([]), [px, py, pb, ph] = G('BW_WUNDER_PLATZ'), svg = $('map').querySelector('svg') || $('map'), box = Object.getPrototypeOf(svg).getBoundingClientRect;
+    const [breite, hoehe] = ($('map').querySelector('#world').ownerSVGElement).getAttribute('viewBox').split(' ').slice(2).map(Number);
+    const stellen = (r, c) => {
+      S.wonders = []; G('ui').lauf = null; cap.r = r; cap.c = c; G('mitBewegung')(() => { S.wonders.push({ k: 'taj', lvl: 2, owner: ich, cityId: cap.id, r, c }); }); G('redraw')();
+      const [x, y, s] = $('map').querySelector('.bw-wunder').getAttribute('transform').match(/-?[\d.]+/g).map(Number); return { x, y, s, kasten: [x + px * s, y + py * s, x + (px + pb) * s, y + (py + ph) * s] };
+    };
+    const H = S.map.rows.length - 1, B = S.map.rows[0].length - 1, orte = [[0, 0], [0, B], [H, 0], [H, B], [5, 9]];
+    for (const [r, c] of orte) { const { kasten: [a, b, e, f] } = stellen(r, c); if (a < -0.2 || b < -0.2 || e > breite + 0.2 || f > hoehe + 0.2) throw new Error(`auf ${r}/${c} ragt es hinaus: ` + [a, b, e, f].map(Math.round) + ` von ${breite}×${hoehe}`); }
+    if (!nahBei([stellen(5, 9).x, stellen(5, 9).y - 15], mitte(5, 9))) throw new Error('in der Mitte sitzt es nicht über der Stadt');
+    // Maßstab: so groß wie gewünscht, solange es zwischen den Grenzen liegt
+    const vorher = window.Element.prototype.getBoundingClientRect, s = [];
+    try { for (const k of [2, 0.8, 0.3]) { window.Element.prototype.getBoundingClientRect = () => ({ width: breite * k, height: hoehe * k, left: 0, top: 0 }); s.push(stellen(5, 9).s); } } finally { window.Element.prototype.getBoundingClientRect = vorher; }
+    const [klein, gross] = G('BW_WUNDER_GROSS'); if (s[0] !== klein || !(s[1] > klein && s[1] < gross) || s[2] !== gross) throw new Error('Maßstab: ' + s);
+    console.log('       Maßstab ' + s.join(' / ') + ' bei 2 / 0,8 / 0,3 Bildpunkten je Einheit');
+  }));
+});
+step('v126: das Blatt macht dem Wunder Platz und kommt wieder; eine kostenlose Technologie wird erst danach gewählt, und nur, solange es noch derselbe Zug ist', () => {
+  const titel = () => $('overlay').classList.contains('show') ? $('ov-title').textContent : '';
+  mitAnimation(100000, () => mitUhr(uhr => mitFilm(bild => {
+    const blatt = $('sheet'), weg = () => blatt.classList.contains('weg');
+    // hier misst jedes Element gleich groß – das Blatt liegt also über allem
+    let W = wunderWiese(['bibliothek', 'zeus']); W.bauen('bibliothek');
+    const e = G('ui').lauf.liste[0], ende = e.ab - 5e6 + 2.45 * TAKT;
+    if (e.ab - 5e6 !== G('BW_BLATT_MS') || !weg() || !blatt.classList.contains('open') || titel()) throw new Error('weicht nicht aus: ' + [e.ab - 5e6, blatt.className, titel()]);
+    if (!/Athen/.test($('sheet-body').querySelector('h3').textContent)) throw new Error('nicht das Blatt der Stadt');
+    uhr(ende - 1); if (!weg() || titel()) throw new Error('zu früh: ' + titel());
+    uhr(1); if (weg() || titel() !== G('WONDER_BY_KEY').bibliothek.n) throw new Error('danach: ' + [blatt.className, titel()]);
+    if (!G('freePick')(W.S.players[W.ich])) throw new Error('nichts zu wählen');
+    G('closeModal')();
+    // Ist gerade ein anderes Fenster offen, wartet die Wahl, bis es zu ist
+    bild(3 * TAKT); W = wunderWiese(['bibliothek']); W.bauen('bibliothek'); G('worldModal')(); const welt = titel();
+    uhr(2.6 * TAKT); if (titel() !== welt) throw new Error('legt sich über ein anderes Fenster: ' + titel());
+    G('closeModal')(); uhr(400); if (titel() !== G('WONDER_BY_KEY').bibliothek.n) throw new Error('kommt danach nicht: ' + titel());
+    G('closeModal')();
+    // Ist der Zug vorbei, fragt niemand mehr – schon gar nicht den nächsten Spieler
+    bild(8 * TAKT); W = wunderWiese(['bibliothek']); W.bauen('bibliothek'); G('ui').confirmedEnd = true; $('a-end').onclick();
+    G('addFreePick')(W.S, W.er, { n: 1, unlockedOnly: true, why: 'Test' });
+    if (W.S.cur !== W.er || !G('freePick')(W.S.players[W.er])) throw new Error('Voraussetzung: der Zug endet, und auch der Nächste hat eine Wahl'); G('closeModal')(); uhr(2.6 * TAKT);
+    if (titel()) throw new Error('fragt den nächsten Spieler: ' + titel());
+    // Verdeckt das Blatt es nicht, bleibt es stehen
+    bild(14 * TAKT); W = wunderWiese(['zeus']); blatt.getBoundingClientRect = () => ({ left: 2000, top: 0, width: 300, height: 300 });
+    try { W.bauen('zeus'); if (weg() || !blatt.classList.contains('open')) throw new Error('weicht ohne Grund aus'); } finally { delete blatt.getBoundingClientRect; }
+    G('closeSheet')();
+  })));
+  // ohne Animation wie bis v125: die Wahl gleich
+  mitAnimation(100000, () => { wunderWiese(['bibliothek']).bauen('bibliothek'); if (titel() !== G('WONDER_BY_KEY').bibliothek.n || $('sheet').classList.contains('weg')) throw new Error('„Keine": ' + titel()); G('closeModal')(); G('closeSheet')(); }, 'aus');
+});
+step('v126: der Zug einer KI oder eines Bots – auch dort entsteht das Wunder, ohne Ring und Gold, und die Szene wartet, bis es verblasst ist', () => {
+  mitAnimation(100000, () => mitFilm(bild => {
+    const { S, ich, er } = wiese('bot', { wonders: true }), echt = G('botTurn'), heim = G('capitalOf')(S, er), takte = [], zeitgeber = window.setTimeout;
+    S.wpool = { 1: ['koloss'], 2: [], 3: [] };
+    SET('botTurn', (X, i) => { if (i === er) G('buildWonder')(X, i, heim, 'koloss', { free: true, noEffect: true }); });
+    window.setTimeout = (f, ms) => { if (f === G('animNext')) takte.push(ms / TAKT); return 0; };
+    try {
+      zugEnde(); if (!G('ui').anim) zugEnde();
+      const L = G('ui').anim; if (!L || L.szenen.map(s => s.art).join() !== 'wunder') throw new Error('Szenen: ' + (L && L.szenen.map(s => s.art)));
+      bild(0.7 * TAKT);
+      if (amBau() !== 'koloss' || goldFelder() || $('map').querySelector('.anim-ring')) throw new Error('im Bau: ' + [amBau(), goldFelder()]);
+      const jetzt = $('map').querySelector('.bw-wunder').innerHTML.length; G('redraw')(); if ($('map').querySelector('.bw-wunder').innerHTML.length !== jetzt) throw new Error('springt beim Zeichnen');
+      if (takte.length !== 1 || Math.abs(takte[0] - 2.65) > 0.01) throw new Error('die Szene dauert ' + takte);
+      G('endAnim')(); if ($('map').querySelector('.bw-wunder') || S.cur !== ich) throw new Error('danach');
+    } finally { window.setTimeout = zeitgeber; SET('botTurn', echt); }
+    // bei reduzierter Bewegung steht alles gleich da, mit Ring und Gold wie bisher – und nichts wird auf „unendlich lange her" gesetzt
+    const mm = window.matchMedia, s = { vor: Object.assign(G('animSnap')(S), { wonders: [] }), nach: G('animSnap')(S), pi: er };
+    s.vor.bought = Object.assign({}, s.nach.bought, { [er]: [] }); s.nach.bought = Object.assign({}, s.nach.bought, { [er]: ['2,9'] });
+    window.matchMedia = q => ({ matches: /reduce/.test(q) });
+    try {
+      G('animDetails')(s); s.lauf = G('bwSzene')(s); if (s.lauf.liste.map(e => e.art).join() !== 'feld,wunder') throw new Error('Voraussetzung: ' + s.lauf.liste.map(e => e.art));
+      const world = G('drawMap')($('map'), S.map, { state: Object.assign({}, S, s.nach), turn: -1, anim: s, lauf: s.lauf }); G('bwSpielen')(s.lauf);
+      if (world.querySelector('.bw-wunder, .bw-weicht, .bw-feld') || !world.querySelector('.anim-ring') || goldFelder() !== 2 || /NaN|Infinity/.test(world.innerHTML)) throw new Error('reduziert: ' + [goldFelder(), /NaN|Infinity/.test(world.innerHTML)]);
+    } finally { window.matchMedia = mm; G('bwSpielen')(null); }
+    // was mit einer Stadt den Besitzer wechselt, ist nicht gebaut
+    const nach = G('animSnap')(S); nach.wonders = nach.wonders.map(w => Object.assign({}, w, { owner: ich }));
+    if (G('bwListe')(G('animSnap')(S), nach, ich, TAKT, 0).some(e => e.art === 'wunder')) throw new Error('erobert ist nicht gebaut');
+  }));
+});
+step('v126: „Schnell" braucht zwei Drittel der Zeit; bei „Keine", reduzierter Bewegung und auf dem Analysebrett steht das Wunder gleich', () => {
+  const lauf = (stufe, davor = () => { }) => mitAnimation(100000, () => mitFilm(() => { const W = wunderWiese(['zeus']); davor(); W.bauen('zeus'); const L = G('ui').lauf, out = L && L.liste.map(e => Math.round(e.takt * e.dauer)).join(); const da = !!$('map').querySelector('.bw-wunder, .bw-weicht'); G('closeSheet')(); G('ui').lauf = null; return [out, da]; }), stufe);
+  const [langsam] = lauf('langsam'), [schnell] = lauf('schnell');
+  if (Math.abs(langsam / schnell - 1.5) > 0.01) throw new Error(langsam + ' / ' + schnell);
+  // in Sekunden beim echten ANIM_MS (900, hier 100000): kurz – zwischen zwei und dreieinhalb
+  if (schnell * 9 / 1e6 < 2 || langsam * 9 / 1e6 > 3.5) throw new Error('Dauer: ' + [langsam, schnell]);
+  if (lauf('aus').join() !== ',false') throw new Error('„Keine": ' + lauf('aus'));
+  const mm = window.matchMedia; window.matchMedia = q => ({ matches: /reduce/.test(q) });
+  try { if (lauf('langsam').join() !== ',false') throw new Error('reduzierte Bewegung'); } finally { window.matchMedia = mm; }
+  const an = G('AN');
+  try { if (mitAnimation(100000, () => { SET('AN', {}); return G('bwAn')(); })) throw new Error('auf dem Analysebrett'); } finally { SET('AN', an); }
+  console.log(`       ${(langsam * 9 / 1e6).toFixed(1)} s bei „Langsam", ${(schnell * 9 / 1e6).toFixed(1)} s bei „Schnell"`);
+});
+step('v126: zwei Wunder – in zwei Städten entstehen beide, in einer löst das zweite das erste ab; mit der Peitsche zusammen; „Zug beenden" und eine neue Partie räumen ab', () => {
+  mitAnimation(100000, () => mitFilm(bild => {
+    let W = wunderWiese(['zeus', 'mauer', 'koloss']); W.bauen('zeus'); bild(0.5 * TAKT); W.bauen('mauer', W.zweite);
+    bild(1 * TAKT); if (amBau() !== 'zeus,mauer') throw new Error('zwei Städte: ' + amBau());
+    bild(2.5 * TAKT); if (amBau() !== 'mauer') throw new Error('das erste steht noch: ' + amBau());
+    W = wunderWiese(['zeus', 'mauer', 'koloss']); bild(4 * TAKT); W.bauen('zeus'); bild(4.6 * TAKT); W.bauen('mauer');
+    bild(5 * TAKT); if (amBau() !== 'mauer' || $('map').querySelectorAll('.bw-weicht').length !== 3) throw new Error('eine Stadt: ' + amBau());
+    // die Peitsche über einer Stadt, in der gerade gebaut wird: beides, und die Stadt bleibt solange fort
+    W.S.players[W.ich].techs.sklaverei = true; G('tapHex')(W.cap.r, W.cap.c); knopf('Bevölkerung opfern').onclick(); bild(5.3 * TAKT);
+    if (amBau() !== 'mauer' || !$('map').querySelector('.bw-peitsche') || !$('map').querySelector('.bw-weicht > .bw-stadt') || deckt('.bw-weicht').some(o => o)) throw new Error('mit der Peitsche');
+    G('ui').confirmedEnd = true; $('a-end').onclick(); if (G('ui').lauf || $('map').querySelector('.bw-wunder')) throw new Error('nach „Zug beenden"');
+    W = wunderWiese(['zeus']); W.bauen('zeus'); wiese(); if (G('ui').lauf || $('map').querySelector('.bw-wunder') || bild(6 * TAKT)) throw new Error('nach einer neuen Partie');
+  }));
+  frischesSpiel();
+});
+step('v126: Erträge während eines Ereignisses – „Ertrag nächster Zug", die Welt, Siedelplatz, Karte und das Popup nach dem Forschen wie ohne es: Es gilt nur in seiner Runde', () => {
+  const { S, ich, er, cap } = wiese('human', { events: true, eventMode: 'easy', wonders: true }), p = S.players[ich];
+  // Meer ringsum beide Hauptstädte und um den Siedelplatz 2/9
+  S.startPlayer = ich; p.techs.fischerei = S.players[er].techs.fischerei = true;
+  const meer = new Set([[cap.r, cap.c], [6, 14], [2, 9]].flatMap(([r, c]) => G('neighbors')(r, c).slice(0, 4).map(([a, b]) => a + '/' + b)));
+  S.map.rows = S.map.rows.map((z, r) => [...z].map((t, c) => meer.has(r + '/' + c) ? 'M' : t).join(''));
+  const alles = () => {
+    G('redraw')(); $('a-tech').onclick();
+    const reihen = [...$('ov-body').querySelectorAll('.yield-panel .yrow')].map(r => r.textContent.replace(/\s+/g, ' ').trim()); G('closeModal')();
+    G('worldModal')(); const welt = [...$('ov-body').querySelectorAll('.civ-row')].map(r => r.querySelector('.civ-y').textContent.replace(/\s+/g, ' ').trim()); G('closeModal')();
+    G('tapHex')(2, 9); const platz = $('sheet-body').querySelector('.gewinn').textContent; G('closeSheet')();
+    G('toggleFoundMode')(); const karte = [...$('map').querySelectorAll('[data-yield]')].map(z => z.dataset.rc + ':' + z.dataset.yield + z.lastChild.textContent).join(' '); G('toggleFoundMode')();
+    const vor = G('animSnap')(S); p.techs.segeln = true; const buehne = window.document.createElement('div');
+    const popup = ['balken', 'feld'].map(art => { SET('FORSCH_ART', art); G('forschBuehne')(window.document.createElement('div'), buehne, ich, 'segeln', Object.assign({}, S, vor), S, { timer: [], raf: 0, seit: 0 }, true); return buehne.textContent.replace(/\s+/g, ' '); }).join(' | '); SET('FORSCH_ART', null);
+    delete p.techs.segeln;
+    return { reihen, welt, platz, karte, popup };
+  };
+  S.event = { k: null, round: S.round }; const ruhig = alles(), meeresfeld = ruhig.reihen.find(z => /^🌊/.test(z));
+  if (!/🌾/.test(meeresfeld) || !/2\/|\/8:1/.test(ruhig.karte)) throw new Error('Voraussetzung: ' + meeresfeld);
+  S.event = { k: 'piraterie', round: S.round }; const sturm = alles();
+  if (G('income')(S, ich).food === G('nextIncome')(S, ich).food) throw new Error('das Ereignis wirkt in dieser Runde nicht');
+  for (const k of ['reihen', 'platz', 'karte', 'popup']) if (JSON.stringify(sturm[k]) !== JSON.stringify(ruhig[k])) throw new Error(`${k}: ${JSON.stringify(sturm[k]).slice(0, 300)} statt ${JSON.stringify(ruhig[k]).slice(0, 300)}`);
+  // in der Welt: das eigene Reich wie sonst; England zieht noch in dieser Runde und bekommt weniger
+  if (sturm.welt[0] !== ruhig.welt[0] || sturm.welt[1] === ruhig.welt[1]) throw new Error('Welt: ' + sturm.welt.join(' | ') + ' statt ' + ruhig.welt.join(' | '));
+  console.log('       ' + meeresfeld + ' · ' + ruhig.platz + ' · Welt ' + ruhig.welt.join(' | ') + ' → ' + sturm.welt.join(' | '));
   frischesSpiel();
 });
 

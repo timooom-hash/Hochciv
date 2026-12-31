@@ -8663,3 +8663,126 @@ Versionsnummer im Menü.
 Angesehen im Browser (Chromium), Bild für Bild: jede Bewegung bei „Langsam“ und „Schnell“, allein und neben eigenem Gebiet, im Wald, am
 Kartenrand, eine Armee über Bahn und über eine Stadt hinweg, die Szenen der KI, das Fenster von Kapitel 1; auf iPad quer und hoch (gedreht) und
 auf dem Telefon. Nicht geprüft: Safari auf einem echten iPad.
+
+
+## Weltwunder entstehen auf der Karte · Ertrag des nächsten Zugs (v126)
+
+Anweisung des Autors (31.12.), wörtlich:
+
+> Make some animations for the wonders please, where each wonder (upon being built) briefly appears as being constructed (in the city), then it fades out. Each animation specific to the wonder, please.
+> Also, please fix a bug in the yields, where the next turns yield is computed with this turns event (e.g. piracy it doesn’t count sea tiles).
+> Make sure not to add any ui texts/explanations i didn’t ask for.
+
+Ohne Rückfrage umgesetzt; was die Anweisung offenließ, steht unter „Ausgelegt“.
+
+### Weltwunder: was zu sehen ist
+
+| Wunder | Im Bau | Wenn es steht |
+|---|---|---|
+| Die Große Mauer | wächst Stück um Stück über die Hügel, unterwegs drei Wachtürme | das Signalfeuer läuft von Turm zu Turm |
+| Der Große Leuchtturm | drei Geschosse, Stein auf Stein aus dem Meer | das Feuer brennt, sein Licht kreist |
+| Die Pyramiden | Blöcke kommen über eine Rampe, Lage auf Lage | die goldene Spitze funkelt, die Rampe ist fort |
+| Das Orakel | der Rundtempel vor den Felsen: Stufen, Säulen, Dach | Dampf steigt auf, darin öffnet sich ein Auge |
+| Stonehenge | liegende Steine richten sich auf, dann kommen die Decksteine | dahinter geht die Sonne auf |
+| Die große Bibliothek | Säulen, Gebälk, Giebel; die Fächer füllen sich mit Rollen | davor rollt sich ein Papyrus auf |
+| Die hängenden Gärten | Terrasse auf Terrasse, dann läuft das Wasser hinab | Palmen, Ranken und Blüten |
+| Der Koloss | von den Füßen her in Bronze, das Gerüst wächst mit | die Fackel brennt, ein Schiff läuft zwischen seinen Beinen ein |
+| Die Zeusstatue | erst der Thron, dann der Gott, Zepter und Siegesgöttin | ein Blitz schlägt ein |
+| Das Taj Mahal | Marmor Reihe um Reihe, die Kuppel wölbt sich auf, vier Minarette | im Wasserbecken erscheint das Spiegelbild |
+| Der Apostolische Palast | Fassade, Trommel, Kuppel; die Kolonnaden strecken sich nach vorn | das Kreuz strahlt |
+| Die Burg Himeji | auf dem Steinsockel Geschoss auf Geschoss, jedes mit seinem Dach | der Wind trägt Kirschblüten vorbei |
+| Die Universität von Oxford | die Flügel, die Fialen, in der Mitte der Torturm | in den Fenstern geht Licht an, Doktorhüte fliegen |
+| Angkor Wat | die Galerien, darauf fünf Türme, Kranz um Kranz | die Sonne dahinter, Lotusblüten auf dem Graben |
+| Canal du Midi | gegraben, geflutet, Platanen am Ufer | das Schleusentor ist offen, ein Kahn kommt den Kanal herab |
+| Das Pentagon | Seite um Seite schließen sich die Ringe um den Hof | die Fahne steigt |
+| Der Kreml | die Mauer von beiden Seiten, der Erlöserturm, bunte Kuppeln | der Zeiger steht auf zwölf, der rote Stern leuchtet |
+| Die Freiheitsstatue | Sockel, Eisengerüst, Kupferplatte um Kupferplatte | die Fackel brennt, das Kupfer wird grün |
+
+Bei **Langsam** dauert es 3,3 s: 2 s Bau, 0,8 s steht es, in 0,5 s verblasst es. **Schnell** braucht zwei Drittel (2,2 s). Bei **„Keine“** steht
+wie bis v125 gleich die Marke an der Stadt.
+
+### Ertrag des nächsten Zugs: was falsch war
+
+Ein Ereignis gilt in seiner Runde. „Ertrag nächster Zug“ (im Technologiebogen) und die Einkommen in „Welt“ rechneten aber mit der Runde von
+jetzt: Bei Piraterie standen dort null Erträge vom Meer, obwohl das Einkommen, das dort angekündigt wird, erst in der nächsten Runde kommt – ohne
+Piraterie. Dasselbe bei den acht anderen Ereignissen, die Erträge ändern (Dürre, Hochwasser, Waldbrände, Lawinen, Handelsblockade,
+Hungersnot, Wirtschaftskrise, Revolution), und umgekehrt beim **Taj Mahal**: Seine Verdopplung gilt nur in der Runde nach dem Bau, stand also
+nicht in der Ankündigung. Die Auszahlung selbst war immer richtig.
+
+Jetzt wird das Einkommen für die Runde gerechnet, in der es kommt (`nextBreakdown`). Dieselbe Verwechslung steckte noch an anderen Stellen; auch
+die sind richtiggestellt:
+
+* **Was eine Stadt hier brächte** (Blatt eines freien Felds) und die **Erträge auf der Karte** im Gründungsmodus zeigten während eines
+  Ereignisses, was das Gelände in dieser einen Runde bringt. Eine Stadt gründet man für viele: Jetzt steht dort der dauerhafte Ertrag.
+* **Das Popup nach dem Forschen**: die Summen für den nächsten Zug, das Feld auf Dauer. Wer während einer Piraterie Fischerei erforschte, sah
+  bis v125 ein Meeresfeld ohne jeden Ertrag.
+* **Die KI** schätzte das Budget eines Gegners im nächsten Zug mit dem Ereignis von jetzt (auch, ob er dann Alchemie erforschen kann:
+  Dunkles Zeitalter), ließ beim Gründen und bei der Verteidigung Gelände außer Acht, das nur in dieser Runde nichts bringt, und nahm mit
+  Kolonialismus bei Piraterie kein Meeresfeld. Sie spielt deshalb in Partien mit Ereignissen anders als in v125, sonst Zug für Zug gleich.
+
+### Ausgelegt
+
+* **Auch in den Zügen von KI und Bots** entsteht das Wunder in seiner Stadt, wie alles, was sich dort seit v125 bewegt; Ring und Gold entfallen
+  dafür. Die Szene dauert dadurch 3,6 statt 1,35 s bei „Langsam“, 2,4 statt 0,9 s bei „Schnell“. Der Satz darunter („England (KI) baut
+  Stonehenge“) ist der alte.
+* **Nur, was eben gebaut ist** – nicht, was mit einer eroberten Stadt den Besitzer wechselt.
+* **In der Stadt:** Das Wunder steht auf ihrem Feld und ragt darüber hinaus. Scheibe, Name und Auswahl der Stadt und eine Armee darin machen
+  ihm solange Platz und kommen wieder, während es verblasst. Auf dem iPad ist es rund zwei Felder breit, auf dem Telefon und im Marathon, in
+  Feldern gerechnet, größer, damit man es erkennt; am Kartenrand rückt es herein.
+* **Das Stadtblatt** bleibt nach dem Bau offen wie bisher; nur wenn es das Wunder verdeckt, gleitet es solange nach unten – wie beim Opfern
+  (v125).
+* **Eine kostenlose Technologie** (Bibliothek, Oxford, Raumfahrt) wählt man, wenn das Wunder verblasst ist: Ihr Fenster läge genau darüber. Ist
+  dann ein anderes Fenster offen, wartet sie auch darauf.
+* **Gesperrt ist nichts.** Man kann sofort weiterspielen; „Zug beenden“ räumt ab, was noch entsteht. Ein zweites Wunder in derselben Stadt löst
+  das erste ab.
+* **Nichts davon** bei „Keine“, bei reduzierter Bewegung am Gerät und auf dem Analysebrett, wie bei allem, was sich auf der Karte bewegt.
+* **Kein neues Wort in der Oberfläche:** keine Beschriftung, keine Meldung, keine Erklärung – auch nicht in den Regeln. `smoke.js` vergleicht
+  dafür alles Lesbare der Seite mit und ohne Animation.
+* **Ertrag für wen?** Für das Reich am Zug kommt das nächste Einkommen in der nächsten Runde. Wer in dieser Runde erst noch zieht, bekommt seins
+  noch in ihr – in „Welt“ steht es deshalb weiter mit dem Ereignis von jetzt.
+* **Das Ereignis der nächsten Runde** zählt nur für den mit, der es kennt: Wer das Orakel hat und in „Welt“ nachgesehen hat, dessen Übersicht
+  rechnet damit. Alle anderen sehen das Einkommen ohne Ereignis, auch wenn dann eines kommt.
+
+**Eine Schwäche:** Auf dem Telefon und im Marathon ist ein Wunder nur rund 90 Bildpunkte breit. Was am Ende geschieht (das Auge, der Papyrus,
+die Lotusblüten), sieht man dort nur, wenn man hinsieht; größer verdeckte es zu viel von der Karte.
+
+### Umsetzung
+
+`js/ui/wunder.js` (neu): `WUNDER_BAU[k]` – je Wunder eine Funktion, die ihre Teile hinlegt, jedes mit der Zeit, zu der es kommt, und der Art, wie es
+kommt (fällt, wächst, kippt auf, schiebt sich herein …). `wuBaukasten` zeichnet jedes Teil zweimal, unten als hellen Saum, und setzt alle auf
+eine Zeit. Reines SVG, kein Bild, nichts zu laden. `js/ui/bewegung.js`: `bwListe` findet ein neues Wunder im Unterschied zweier Stände, `bwWunder`
+setzt es auf die Karte, `bwPlatz` lässt die Stadt weichen, `bwDanach` holt die kostenlose Technologie nach. `js/ui/map.js`: der Maßstab der Karte
+auf dem Bildschirm (`kartenMassstab`) ist aus den Werten im Kampf (v90) herausgelöst, `markHexes` zeichnet auch in eine Gruppe.
+
+`js/engine.js`: `imNaechstenZug(S, pi, fn)` rechnet `fn` in der Runde des nächsten Zugs dieses Reichs, `nextBreakdown`/`nextIncome` darauf;
+`dauerhaft(S, pi, fn)` ohne Ereignis und Verdopplung (vorher nur in `baseIncome`).
+
+### Gemessen
+
+* **Dauer**, gebaute Einzeldatei mit echten Tipps in Chromium: 3,30 s bei „Langsam“ (199 Bilder), 2,20 s bei „Schnell“ (133). Auf dem Telefon
+  0,17 s mehr: Dort weicht erst das Blatt aus. Das Fenster einer kostenlosen Technologie erscheint höchstens 18 ms, nachdem das Wunder
+  verblasst ist.
+* **Tempo:** Marathonkarte mit 60 Städten: 16,7 ms je Bild im Median, also 60 Bilder je Sekunde, auch mit drei Wundern zugleich. Mit vierfach
+  gebremstem Prozessor ebenso (drei zugleich 33 ms), mit sechsfach gebremstem 33 ms. Das aufwendigste (Angkor Wat) sind 296 SVG-Elemente.
+* **Ertrag:** Vier Reiche mit allen sechs Geländearten, neun Ereignisse, drei Plätze in der Zugfolge: Jedes der 108 angekündigten Einkommen
+  kommt danach genau so. Mit der Rechnung von v125 war die Ankündigung für das Reich am Zug in 26 dieser 27 Lagen eine andere.
+* **Gegenprobe gegen v125** (`tools_gegenprobe.js`): Von 40 Partien sind 29 gleich bis auf jede Protokollzeile, bei einer weiteren steht im
+  Spielstand nur ein Schlüssel an anderer Stelle; anders verlaufen zehn, alle mit Ereignissen – die KI schätzt dort richtig. Hält man ihre
+  Schätzung auf v125 fest, sind alle 40 gleich, und von 128 Ansichten unterscheiden sich nur die Erträge während einer Hungersnot
+  (Technologiebogen und „Welt“, deutsch und englisch) und die Versionsnummer im Menü: kein neuer Text.
+
+### Abgesichert (v126)
+
+`smoke.js` (224 → 232 Schritte): jede der 18 Zeichnungen in 67 Augenblicken – erst wenig, dann mehr, dann ganz, kein kaputter Wert, keine zwei
+gleich, keine Schrift darin. Bauen über die Blätter: Das Wunder entsteht über seiner Stadt, steht, verblasst; Scheibe, Name, Auswahl und die
+Armee darin weichen und sind danach wieder da; ein Zeichnen dazwischen setzt fort; alles Lesbare der Seite ist mit und ohne Animation
+gleich. Am Rand ragt nichts hinaus, auf kleinen Karten wird es größer. Das Blatt weicht aus, die kostenlose Technologie wartet – auch auf ein
+anderes Fenster – und fragt nie den nächsten Spieler. Die Szene eines Bots – auch bei reduzierter Bewegung –, „Schnell“, „Keine“, Analysebrett, zwei Wunder,
+Wunder und Peitsche, Zugende, neue Partie. Und die Erträge bei Piraterie an allen fünf Stellen. `test.js` (2185 → 2195): angekündigt gleich
+ausgezahlt, Taj Mahal, Orakel, was etwas auf Dauer bringt, die Schätzung eines Gegners im Dunklen Zeitalter. Mit 20 Startwerten grün. 41
+absichtlich kaputte Fassungen: 38 fielen gleich auf, drei erst, nachdem die Tests ergänzt waren (die Wahl beim nächsten Spieler, eine
+zusätzliche Meldung, ein Wunder, das gleich fertig dasteht).
+
+Angesehen im Browser (Chromium), Bild für Bild: alle 18 auf Wald, Wiese und Gebirge; auf der Karte in der Mitte, am oberen Rand und in der
+Ecke, auf iPad quer und hoch (gedreht), Telefon und Marathonkarte, mit Armee in der Stadt, im Zug der KI. Dabei gefunden und behoben: Die Armee
+in der Stadt schien durch, zwei aufgehende Sonnen lugten unter dem Boden hervor. Nicht geprüft: Safari auf einem echten iPad.
