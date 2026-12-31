@@ -29,6 +29,8 @@ function civRowsHTML(list, V) {
 }
 function worldModal() {
   const pi = S.cur;
+  // Das Orakel zuerst (v126): Was es sieht, zählt schon in den Erträgen des nächsten Zugs (nextBreakdown)
+  const orakel = S.ev && hasWonder(S, pi, 'orakel') ? peekNextEvent(S) : null;
   // Wer ist wer: Reich, Farbe und Fähigkeit. Bei ausgelosten Fähigkeiten ist das die
   // Stelle, an der man in Ruhe nachliest, was man (und die anderen) bekommen hat.
   const reiche = S.players.map((x, i) => ({ x, i })).filter(({ x }) => x.kind !== 'barbar')
@@ -40,7 +42,7 @@ function worldModal() {
       capitalOf(S, i) ? '' : T('ohne Hauptstadt'),
     ].filter(Boolean).map(t => ' · ' + t).join('') : '';
     return { x, self: i === pi, extra: (x.dead ? ' · ' + T('ausgeschieden') : '') + haupt,
-      y: x.dead ? null : incomeBreakdown(S, i).total };
+      y: x.dead ? null : nextBreakdown(S, i).total };
   }), S);
   if (oldTreeShown())
     h += `<p class="sub" style="margin-top:12px">${T('Alter Techtree')} · ${oldTreeText()}</p>`;
@@ -50,9 +52,8 @@ function worldModal() {
       ? `<div class="evbox"><b>${T('Ereignis: %s', ev.n)}</b><p>${ev.e}</p>
          ${hasWonder(S, pi, 'palast') ? `<p>${T('Der Apostolische Palast schützt dich davor.')}</p>` : ''}</div>`
       : `<div class="evbox"><b>${T('Kein Ereignis in dieser Runde')}</b></div>`;
-    if (hasWonder(S, pi, 'orakel')) {
-      const nx = peekNextEvent(S);
-      const nn = nx && nx.k ? EVENT_BY_KEY[nx.k].n : T('keines');
+    if (orakel) {
+      const nn = orakel.k ? EVENT_BY_KEY[orakel.k].n : T('keines');
       h += `<p class="sub">${T('Das Orakel sieht für die nächste Runde: %s', '<b>' + nn + '</b>')}</p>`;
     }
     if ((S.barbs || []).length)
@@ -95,13 +96,18 @@ function wonderSheet(city) {
   }).join('');
   sheet(h + (rows || `<p class="sub">${T('Keine Wunder verfügbar.')}</p>`));
   $('sheet-body').querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
-    const e = buildWonder(S, S.cur, city, b.dataset.w);
+    const e = mitBewegung(() => buildWonder(S, S.cur, city, b.dataset.w));
     if (e) return toast(e);
     redraw();
     if (S.over) { closeSheet(); return gameOver(); }
     if (futterZuerst()) return;                // v120
-    if (freePick(P(S))) return freePickModal();
+    const frei = freePick(P(S)), laeuft = bwLauf();
+    if (frei && !laeuft) return freePickModal();
     openTile(city.r, city.c);
+    /* Es entsteht auf der Karte (v126, js/ui/bewegung.js): Das Blatt macht ihm Platz, wo es darüber läge, und die Wahl einer
+       kostenlosen Technologie (Bibliothek, Oxford, Raumfahrt) wartet, bis es steht. */
+    bwBlattWeg();
+    if (frei) bwDanach(() => { if (freePick(P(S))) freePickModal(); });
   });
 }
 /* Nahrungsübersicht zu Zugbeginn: was das Land produziert, was die Bevölkerung isst

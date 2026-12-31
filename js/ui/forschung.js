@@ -7,7 +7,7 @@
    1,2 s, Keine: kein Popup) und als Text nur der Name der Technologie, dazu die Zahlen, die die
    Animation selbst braucht.
    Ertragstechnologien (YIELD_TECHS) zeigen zufällig eine von zwei Fassungen:
-   · Balken – die drei Erträge des nächsten Zugs (incomeBreakdown) als Balken; was die Technologie
+   · Balken – die drei Erträge des nächsten Zugs (nextBreakdown) als Balken; was die Technologie
      bringt, wächst dazu, die Zahl zählt mit.
    · Feld – ein Feld der Geländeart (bei 'pop' eine Stadtscheibe mit 1 Bevölkerung) mit seinen Chips wie
      im Gründungsmodus; der neue Ertrag springt hinein, darunter, was das ganze Reich gewinnt.
@@ -96,7 +96,7 @@ function forschZeigen(pi, k, A, B) {
    und Bildwechsel zum Abbrechen. Zurück: Art und Dauer. */
 function forschBuehne(box, buehne, pi, k, A, B, lauf, still, vorschau) {
   const { dauer, warte, wachsen, danach } = forschTakt(box), civ = civOf(B.players[pi]);
-  const a = incomeBreakdown(A, pi).total, b = incomeBreakdown(B, pi).total;
+  const a = nextBreakdown(A, pi).total, b = nextBreakdown(B, pi).total;
   /* `vorschau` (v120, js/ui/vorschau.js): immer das Feld – es zeigt, was der Text daneben sagt –, und wo es
      das Reich noch gar nicht gibt (`fremd`: Legephase), keine Summen */
   const gewinn = [0, 1, 2].map(i => vorschau && vorschau.fremd ? 0 : b[i] - a[i]);
@@ -175,13 +175,13 @@ function forschBalken(buehne, { a, b, lauf, warte, wachsen, still }) {
 /* Feld: ein Feld der Geländeart, die die Technologie verbessert, in den Farben der Karte und mit
    ihren Ertragszeichen (yieldMark, seit v120 Glühbirne, Weizenbündel, Münze; Nullen weggelassen). Bei 'pop' statt des
    Geländes eine Stadtscheibe in der Farbe des Reichs mit 1 – die Chips sind dann der Ertrag je
-   Bevölkerung. Gerechnet wie das Spiel (tileYield, cityPopYield): mit Fähigkeiten und Wundern. Die
+   Bevölkerung. Gerechnet wie das Spiel (tileYield, cityPopYield): mit Fähigkeiten und Wundern, ohne das
+   Ereignis der Runde (dauerhaft, v126). Die
    Chips stehen gleich dort, wo sie danach stehen – ein neuer springt in seine Lücke. Darunter, was
    das ganze Reich gewinnt, sofern es etwas gewinnt. */
 function forschFeld(buehne, { A, B, pi, k, gewinn, lauf, warte, still }) {
   const on = YIELD_TECHS[k].on, pop = on === 'pop';
-  const ya = pop ? cityPopYield(A, pi) : tileYield(A, pi, on);
-  const yb = pop ? cityPopYield(B, pi) : tileYield(B, pi, on);
+  const ertrag = X => dauerhaft(X, pi, () => pop ? cityPopYield(X, pi) : tileYield(X, pi, on)), ya = ertrag(A), yb = ertrag(B);
   const civ = civOf(B.players[pi]);
   const svg = svgEl('svg', { viewBox: '-34 -36 68 72', class: 'ff-feld', 'aria-hidden': 'true' });
   svg.appendChild(svgEl('polygon', {

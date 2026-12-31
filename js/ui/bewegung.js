@@ -7,6 +7,7 @@
      kleine schwarze Fahne aufspringt; sie verblasst, während die Grenze ankommt.
    · Sklaverei: Über der Stadt knallt eine Peitsche.
    · Eine Armee zieht ihren Weg entlang (armyPath, js/engine.js), erst immer schneller, am Ende wieder langsamer.
+   · Ein Weltwunder entsteht in seiner Stadt vor den Augen und verblasst wieder (v126; die Zeichnungen: js/ui/wunder.js).
    Im Takt von „Animationen": Langsam oder Schnell. Bei „Keine", reduzierter Bewegung und auf dem Analysebrett steht
    gleich das Ergebnis, wie bis v124.
 
@@ -27,6 +28,7 @@ const BW_STADT = { warte: 0.12, wachsen: 0.85 };       // erst steht die Stadt, 
 const BW_FELD = { warte: 0.2, wachsen: 0.65 };         // … bzw. springt die Fahne auf
 const BW_NAHT = 0.22;                                  // so lange vergeht die Grenze zum eigenen Gebiet daneben
 const BW_KNALL = 0.4, BW_PEITSCHE = 0.85;              // wann die Peitsche trifft, und wie lange alles dauert
+const BW_WUNDER = { bau: 1.5, dauer: 2.45, weg: 0.35 }; // ein Wunder: so lange wird gebaut, dann steht es noch, am Ende verblasst es
 const bwZugDauer = n => Math.min(1.8, 0.36 + 0.16 * Math.min(n, 5) + 0.04 * Math.max(0, n - 5));     // für n Felder
 const bwBremst = k => 1 - Math.pow(1 - k, 1.7);        // Grenzen: gegen Ende etwas langsamer
 const bwZeit = (e, jetzt) => (jetzt - e.ab) / e.takt;  // wie viele Takte läuft sie schon?
@@ -60,14 +62,16 @@ function bwListe(vor, nach, pi, takt, ab, szene) {
   // mehrere Städte auf einmal: die Peitschen knallen dicht nacheinander
   const opfer = B.cities.filter(c => { const o = staedte.get(c.id); return o && o.owner === c.owner && c.pop < o.pop; });
   opfer.forEach((c, i) => dazu('peitsche', { id: c.id, ort: [c.r, c.c], ab: ab + i * takt * Math.min(0.1, 0.6 / opfer.length), dauer: BW_PEITSCHE }));
+  // nur, was eben gebaut ist – nicht, was mit einer Stadt den Besitzer wechselt
+  B.wonders.filter(w => w.owner === pi && WUNDER_BAU[w.k] && !A.wonders.some(x => x.k === w.k)).forEach(w => dazu('wunder', { k: w.k, id: w.cityId, ort: [w.r, w.c], dauer: BW_WUNDER.dauer }));
   B.armies.forEach(a => {
     const o = armeen.get(a.id);
     if (o && (o.r !== a.r || o.c !== a.c)) dazu('zug', bwZug(A, a, animWeg(A, o, a.r, a.c), 0, szene));
   });
   return liste;
 }
-/* Eine eigene Aktion (gründen, beanspruchen, opfern, ziehen): davor den Stand merken, danach bewegt sich, was sie geändert
-   hat. Der Aufrufer zeichnet danach wie immer. */
+/* Eine eigene Aktion (gründen, beanspruchen, opfern, ziehen, ein Wunder bauen): davor den Stand merken, danach bewegt sich,
+   was sie geändert hat. Der Aufrufer zeichnet danach wie immer. */
 function mitBewegung(fn) {
   const vor = bwAn() ? animSnap(S) : null, pi = S.cur, e = fn();
   if (vor) bwDazu(bwListe(vor, S, pi, ANIM_MS * animFaktor(1), nowMs()));
@@ -77,9 +81,9 @@ function bwDazu(liste) {
   if (!liste.length) return;
   const L = bwLauf() || (ui.lauf = { S, liste: [], setzer: [] }), jetzt = nowMs();
   for (const e of liste) {
-    // Zieht dieselbe Armee schon, geht es von dort weiter, wo sie gerade ist
-    const alt = e.art === 'zug' && L.liste.find(x => x.art === 'zug' && x.id === e.id);
-    if (alt) Object.assign(e, bwZug(S, e, alt.weg.concat(e.weg.slice(1)), bwOrt(alt, jetzt)));
+    // Zieht dieselbe Armee schon, geht es von dort weiter, wo sie gerade ist; ein zweites Wunder in einer Stadt löst das erste ab
+    const alt = (e.art === 'zug' || e.art === 'wunder') && L.liste.find(x => x.art === e.art && x.id === e.id);
+    if (alt && e.art === 'zug') Object.assign(e, bwZug(S, e, alt.weg.concat(e.weg.slice(1)), bwOrt(alt, jetzt)));
     L.liste = L.liste.filter(x => x !== alt).concat(e);
     if (e.gebiet) ui.sel = null;               // die Auswahl läge auf der wachsenden Grenze
   }
@@ -153,8 +157,8 @@ function bwGrenzeTeile(g, S2, pi, alles, waechst, da) {
   grenzBand(unten, steht, S2, pi);
   return setzer;
 }
-// Wächst gerade um dieses Feld eine Grenze? Bei reduzierter Bewegung nicht, dort steht sie gleich da
-const bwWaechst = (lauf, [r, c]) => !!lauf && lauf.liste.some(e => e.gebiet && e.ab > -Infinity && e.ort[0] === r && e.ort[1] === c);
+// Wächst gerade um dieses Feld eine Grenze oder darauf ein Wunder? Bei reduzierter Bewegung nicht, dort steht alles gleich da
+const bwWaechst = (lauf, [r, c]) => !!lauf && lauf.liste.some(e => (e.gebiet || e.art === 'wunder') && e.ab > -Infinity && e.ort[0] === r && e.ort[1] === c);
 
 /* ------------------------------------------------------------------ Armeen
    Der Weg als Linie: von Feldmitte zu Feldmitte, an jeder Biegung gerundet. `d`: so weit ist die Armee auf ihr. */
@@ -204,11 +208,12 @@ function bwArmeen(world, S2, lauf, turn, oben) {
   });
 }
 
-/* ------------------------------------------------------------------ Fahne und Peitsche – über allem */
+/* ------------------------------------------------------------------ Fahne, Peitsche, Wunder – über allem */
+const BW_OBEN = { feld: (g, e) => bwFahne(g, e), peitsche: (g, e) => bwPeitsche(g, e), wunder: (g, e) => bwWunder(g, e) };
 function bwOben(world, lauf) {
   lauf.liste.forEach(e => {
-    const zeichne = e.art === 'feld' ? bwFahne : e.art === 'peitsche' ? bwPeitsche : null;
-    if (!zeichne) return;
+    const zeichne = BW_OBEN[e.art];
+    if (!zeichne || e.ab === -Infinity) return;        // bei reduzierter Bewegung (bwSzene) ist davon nichts mehr zu sehen
     const [x, y] = hexCenter(...e.ort, HEX), g = world.appendChild(svgEl('g', { class: 'bw-' + e.art, transform: `translate(${x},${y})`, 'pointer-events': 'none' }));
     const setze = zeichne(g, e);
     lauf.setzer.push(jetzt => setze(bwZeit(e, jetzt)));
@@ -274,28 +279,71 @@ function bwPeitsche(g, e) {
     g.setAttribute('opacity', Math.min(lfTeil(t, 0, 0.08), 1 - lfTeil(t, BW_PEITSCHE - 0.22, BW_PEITSCHE)).toFixed(3));
   };
 }
+/* Ein Weltwunder (v126): Es steht auf dem Feld seiner Stadt und ragt darüber hinaus – auf dem iPad zwei Felder breit, auf
+   kleinen Karten entsprechend größer, damit man es erkennt; am Kartenrand rückt es herein. Gezeichnet in js/ui/wunder.js:
+   0 bis 1 ist der Bau, danach steht es, zuletzt verblasst es. */
+const BW_WUNDER_PLATZ = [-45, -73, 90, 86], BW_WUNDER_GROSS = [1.25, 2.2], BW_WUNDER_BREIT = 102;    // sein Kasten (Boden bei 0), sein Maßstab, so breit in Bildpunkten soll es sein
+function bwWunder(g, e) {
+  const svg = g.ownerSVGElement, [breite, hoehe] = svg.getAttribute('viewBox').split(' ').slice(2).map(Number), [x, y] = hexCenter(...e.ort, HEX);
+  const hinein = (n, von, bis) => Math.max(von, Math.min(bis, n)), [px, py, pb, ph] = BW_WUNDER_PLATZ;
+  const s = hinein(BW_WUNDER_BREIT / (pb * kartenMassstab(svg, breite, hoehe)), ...BW_WUNDER_GROSS);
+  const x0 = hinein(x, -px * s, breite - (px + pb) * s), y0 = hinein(y + 15, -py * s, hoehe - (py + ph) * s);
+  g.setAttribute('transform', `translate(${x0.toFixed(1)},${y0.toFixed(1)}) scale(${s.toFixed(3)})`);
+  g.setAttribute('data-k', e.k);
+  g.appendChild(svgEl('rect', { x: px, y: py, width: pb, height: ph, fill: 'none', stroke: 'none', class: 'bw-platz' }));      // was ein Blatt verdecken könnte
+  const bau = wuBaukasten(g);
+  WUNDER_BAU[e.k](bau);
+  return t => {
+    bau.setze(t / BW_WUNDER.bau, t);
+    g.setAttribute('opacity', (t > 0 ? 1 - lfTeil(t, BW_WUNDER.dauer - BW_WUNDER.weg, BW_WUNDER.dauer) : 0).toFixed(3));
+  };
+}
+// Worin gezeichnet wird, was sonst auf diesem Feld liegt – Scheibe, Name, Auswahl, die Armee in der Stadt: Es macht dem Wunder
+// Platz, solange es steht
+function bwPlatz(world, [r, c], lauf) {
+  const e = lauf && lauf.liste.find(x => x.art === 'wunder' && x.ab > -Infinity && x.ort[0] === r && x.ort[1] === c);
+  if (!e) return world;
+  const g = world.appendChild(svgEl('g', { class: 'bw-weicht' }));
+  lauf.setzer.push(jetzt => {
+    const t = bwZeit(e, jetzt), da = Math.min(lfTeil(t, 0, 0.1), 1 - lfTeil(t, BW_WUNDER.dauer - BW_WUNDER.weg, BW_WUNDER.dauer));
+    g.setAttribute('opacity', (1 - da).toFixed(3));
+  });
+  return g;
+}
 // Die getroffene Stadt zuckt: worin ihre Scheibe gezeichnet wird
 function bwStadt(world, ct, lauf) {
-  const e = lauf.liste.find(x => x.art === 'peitsche' && x.id === ct.id);
-  if (!e) return world;
-  const g = world.appendChild(svgEl('g', { class: 'bw-stadt' }));
+  const platz = bwPlatz(world, [ct.r, ct.c], lauf), e = lauf.liste.find(x => x.art === 'peitsche' && x.id === ct.id);
+  if (!e) return platz;
+  const g = platz.appendChild(svgEl('g', { class: 'bw-stadt' }));
   lauf.setzer.push(jetzt => {
     const k = lfTeil(bwZeit(e, jetzt), BW_KNALL, BW_KNALL + 0.24), weg = k < 1 ? 2.6 * Math.sin(k * 4 * Math.PI) * (1 - k) : 0;
     g.setAttribute('transform', `translate(${(-weg).toFixed(2)},${(weg * 0.6).toFixed(2)})`);
   });
   return g;
 }
-/* Ein offenes Blatt, das eine dieser Städte verdeckt, gleitet hinunter, bis die Peitschen verklungen sind, und dann wieder
-   herauf – beim Opfern bleibt es ja offen. Die Peitschen warten, bis es unten ist. */
+/* Etwas erst tun, wenn sich nichts mehr bewegt (v126: Nach einem Wunder die kostenlose Technologie wählen – ihr Fenster läge
+   darüber). Ist noch ein anderes Fenster offen, wartet es auch darauf; ist der Zug inzwischen vorbei, unterbleibt es. */
+function bwDanach(fn) {
+  const S0 = S, cur = S.cur, runde = S.round, L = ui.lauf;
+  const dann = () => {
+    if (S !== S0 || S.cur !== cur || S.round !== runde || S.over || ui.combat || ui.anim) return;
+    if ($('overlay').classList.contains('show')) return void setTimeout(dann, 300);
+    fn();
+  };
+  setTimeout(dann, Math.max(0, ...L.liste.map(e => e.ab + e.dauer * e.takt)) - nowMs());
+}
+/* Ein offenes Blatt, das eine dieser Städte oder ein Wunder verdeckt, gleitet hinunter, bis die Peitschen verklungen sind oder
+   das Wunder verblasst ist, und dann wieder herauf – beim Opfern und Bauen bleibt es ja offen. Sie warten, bis es unten ist. */
 const BW_BLATT_MS = 180;                               // so lange gleitet es (.sheet, css/style.css)
 let bwBlattUhr = 0;
 function bwBlattWeg() {
   const L = ui.lauf, blatt = $('sheet'), jetzt = nowMs();
-  const dran = L && blatt.classList.contains('open') ? L.liste.filter(e => e.art === 'peitsche' && bwZeit(e, jetzt) < BW_KNALL) : [];
+  const bis = { peitsche: BW_KNALL, wunder: BW_WUNDER.bau };
+  const dran = L && blatt.classList.contains('open') ? L.liste.filter(e => bwZeit(e, jetzt) < bis[e.art]) : [];
   if (!dran.length) return;
   const b = blatt.getBoundingClientRect();
   const verdeckt = e => {
-    const f = $('map').querySelector(`[data-r="${e.ort[0]}"][data-c="${e.ort[1]}"]`).getBoundingClientRect();
+    const f = $('map').querySelector(e.art === 'wunder' ? `.bw-wunder[data-k="${e.k}"] .bw-platz` : `[data-r="${e.ort[0]}"][data-c="${e.ort[1]}"]`).getBoundingClientRect();
     return f.left < b.left + b.width && f.left + f.width > b.left && f.top < b.top + b.height && f.top + f.height > b.top;
   };
   if (!dran.some(verdeckt)) return;

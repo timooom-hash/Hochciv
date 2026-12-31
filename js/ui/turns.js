@@ -212,8 +212,8 @@ function animCaption() {
    hier darüber: um Neues (Stadt, Armee, Wunder) ein Ring, der sich weitet; an Städten, die gewachsen
    sind oder geopfert haben, +1 bzw. −1. Bewegung über SMIL (<animate>) – wer reduzierte Bewegung
    eingestellt hat, sieht gleich das Ende. Armeen ziehen, Grenzen wachsen und Peitschen knallen seit
-   v125 in js/ui/bewegung.js, in den Szenen wie bei eigenen Aktionen; wo eine Grenze wächst, braucht es
-   keinen Ring. */
+   v125 in js/ui/bewegung.js, seit v126 entstehen dort auch die Wunder, in den Szenen wie bei eigenen
+   Aktionen; wo eine Grenze wächst oder ein Wunder entsteht (bwWaechst), braucht es keinen Ring. */
 function animMarks(world, S2, s) {
   const ohne = { 'pointer-events': 'none' };
   const still = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

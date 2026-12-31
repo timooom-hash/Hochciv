@@ -404,7 +404,8 @@ function ownerMarks(S, techKey, pi) {
 }
 /* Kompakte Ertragsübersicht (Inspiration: Ozymandias). Je Geländetyp ein farbiger
    Punkt, Feldanzahl und der Beitrag zu Wissenschaft/Nahrung/Münzen; darunter die
-   Bevölkerung und die Gesamtsumme. Zeigt das Einkommen des laufenden Zugs. */
+   Bevölkerung und die Gesamtsumme. Zeigt das Einkommen des nächsten Zugs (nextBreakdown,
+   v126 – bis v125 mit dem Ereignis der laufenden Runde). */
 const TERRAIN_GLYPH = { G: '🌿', W: '🌲', B: '⛰️', F: '💧', M: '🌊', I: '🏝️' };
 const SUM_COLOR = '#6b5d47';           // ∑ – auch beim Einkommen je Reich in der Welt (v109)
 // Wissenschaft, Nahrung, Münzen als Zellen; eine Null als Punkt
@@ -418,7 +419,7 @@ function yieldRow(label, glyph, color, count, y, opts = {}) {
     <span class="yvals">${yieldCells(y)}</span></div>`;
 }
 function yieldOverview(S, pi) {
-  const b = incomeBreakdown(S, pi);
+  const b = nextBreakdown(S, pi);
   let h = `<div class="yield-panel"><h4 class="yhead">${T('Ertrag nächster Zug')}</h4>`;
   for (const r of b.rows)
     h += yieldRow(r.name, TERRAIN_GLYPH[r.key] || '▪', TERRAIN[r.key].color, r.count, r.y);

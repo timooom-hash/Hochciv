@@ -123,7 +123,7 @@ function orphanMarks(g, S2) {
    · Erträge – je Feld bis zu drei Zeichen (v120, yieldMark): Wissenschaft eine blaue Glühbirne,
      Nahrung ein grünes Weizenbündel, Münzen eine goldene Münze – mit der Zahl darin,
      Nullen weggelassen. Gerechnet für das Reich am Zug (tileYieldAt), also mit seinen
-     Technologien. Stadtfelder bringen selbst nichts und bleiben frei. Seit v87 nur noch im
+     Technologien, seit v126 ohne das Ereignis der Runde (dauerhaft). Stadtfelder bringen selbst nichts und bleiben frei. Seit v87 nur noch im
      Gründungsmodus: der eigene Umschalter „Erträge" zeigte genau dasselbe und ist entfallen
      (an seiner Stelle steht „Fähigkeiten").
    · Gründungsmodus – auf jedem möglichen Platz die Kosten in Nahrung, im Umriss einer kleinen
@@ -196,7 +196,7 @@ const yIcon = i => `<svg class="y" data-y="${i}" role="img" aria-label="${T(YIEL
 })();
 // Die Zeichen eines Felds: welche, mit welcher Zahl und wo – auch in den Fenstern der Kapitel (js/ui/lehrkapitel.js)
 function yieldPlaces(S2, pi, r, c) {
-  const y = tileYieldAt(S2, pi, r, c), list = [0, 1, 2].filter(i => y[i] > 0), [x, yy] = hexCenter(r, c, HEX);
+  const y = dauerhaft(S2, pi, () => tileYieldAt(S2, pi, r, c)), list = [0, 1, 2].filter(i => y[i] > 0), [x, yy] = hexCenter(r, c, HEX);
   // drei Zeichen rücken etwas zusammen, damit sie im Feld bleiben
   const drei = list.length > 2, schritt = drei ? 15.4 : 16.6;
   return list.map((i, j) => ({ i, n: y[i], x: x + (j - (list.length - 1) / 2) * schritt, y: yy + 10.5, k: drei ? 0.92 : 1 }));
@@ -478,9 +478,9 @@ function drawMap(svg, map, opts) {
     sel: [{ fill: 'none', stroke: '#2a2721', 'stroke-width': 6.5, 'stroke-linejoin': 'round' },
       { fill: 'none', stroke: '#ffffff', 'stroke-width': 3.5, 'stroke-linejoin': 'round' }],
   };
-  const markHexes = (list, art) => (list || []).forEach(([r, c]) => {
+  const markHexes = (list, art, worin = world) => (list || []).forEach(([r, c]) => {
     const [x, y] = hexCenter(r, c, HEX);
-    [].concat(OVERLAY[art]).forEach(({ inset, ...stil }) => world.appendChild(svgEl('polygon', Object.assign({
+    [].concat(OVERLAY[art]).forEach(({ inset, ...stil }) => worin.appendChild(svgEl('polygon', Object.assign({
       points: inset ? hexPath(HEX - inset) : pts,
       transform: `translate(${x},${y})`, 'pointer-events': 'none',
     }, stil))));
@@ -539,7 +539,7 @@ function drawMap(svg, map, opts) {
     if (opts.power) powerRings(world, S2, opts.power, 'armee');
     // 5 Armeen – die gerade ziehen, bewegt bwArmeen (v125), unter den Städten wie die übrigen
     const zieht = new Set(lauf ? lauf.liste.filter(e => e.art === 'zug').map(e => e.id) : []), turn = opts.turn ?? -1;
-    S2.armies.forEach(a => { if (!zieht.has(a.id)) armeeMarke(world, S2, a, ...hexCenter(a.r, a.c, HEX), turn); });
+    S2.armies.forEach(a => { if (!zieht.has(a.id)) armeeMarke(bwPlatz(world, [a.r, a.c], lauf), S2, a, ...hexCenter(a.r, a.c, HEX), turn); });
     if (lauf) bwArmeen(world, S2, lauf, turn, false);
     // 5b Machtringe der Städte – außen um die Stadtscheibe, Wunder darüber
     if (opts.power) powerRings(world, S2, opts.power, 'stadt');
@@ -550,7 +550,7 @@ function drawMap(svg, map, opts) {
     S2.cities.forEach(ct => {
       const [x, y] = hexCenter(ct.r, ct.c, HEX);
       const civ = civOf(S2.players[ct.owner]);
-      const g = lauf ? bwStadt(world, ct, lauf) : world;           // zuckt unter der Peitsche (v125)
+      const g = lauf ? bwStadt(world, ct, lauf) : world;           // zuckt unter der Peitsche (v125), weicht einem Wunder (v126)
       g.appendChild(svgEl('circle', {
         cx: x, cy: y, r: 15, fill: cityFill(civ.color), stroke: ct.cap ? '#2a2721' : civ.color,
         'stroke-width': ct.cap ? 3.5 : 2.4, 'pointer-events': 'none'
@@ -567,7 +567,7 @@ function drawMap(svg, map, opts) {
     });
     // 6a Stadtnamen (v115) – über Städten und Armeen, abschaltbar im Spielmenü
     if (opts.names !== false && typeof prefs === 'object' && prefs.names !== false)
-      S2.cities.forEach(ct => { const [x, y] = hexCenter(ct.r, ct.c, HEX); cityNameMark(world, ct, x, y); });
+      S2.cities.forEach(ct => { const [x, y] = hexCenter(ct.r, ct.c, HEX); cityNameMark(bwPlatz(world, [ct.r, ct.c], lauf), ct, x, y); });
   } else if (map.capitals) {
     // Ohne Spielstand: Legephase. Erlaubte Felder werden genauso markiert wie im Spiel
     // die erreichbaren, nur eben vor den Hauptstädten gezeichnet.
@@ -594,8 +594,8 @@ function drawMap(svg, map, opts) {
   // 6d Szene eines KI- oder Bot-Zugs (v94): Ringe, +1/−1 – über allem
   if (opts.anim && opts.state) animMarks(world, opts.state, opts.anim);
   // 7 Auswahl
-  if (opts.sel) markHexes([opts.sel], 'sel');
-  // 8 Fahnen und Peitschen (v125)
+  if (opts.sel) markHexes([opts.sel], 'sel', bwPlatz(world, opts.sel, lauf));
+  // 8 Fahnen und Peitschen (v125), Wunder im Bau (v126)
   if (lauf) bwOben(world, lauf);
   return world;
 }
@@ -616,6 +616,16 @@ function armeeMarke(g, S2, a, x, y, turn) {
     g.appendChild(svgEl('circle', { cx: x, cy: y + 15, r: 3, fill: civ.color, 'pointer-events': 'none' }));
 }
 
+/* Wie viele Bildpunkte eine Einheit der Karte misst (`breite` × `hoehe` groß): der Maßstab, mit dem sie eingepasst ist – das
+   kleinere Verhältnis von Breite und Höhe. Ist die App hochkant gedreht, misst das Rechteck des Browsers die Karte gedreht;
+   dann sind seine Seiten vertauscht. Für das, was auf kleinen Bildschirmen mitwächst: die Werte im Kampf (v90), ein Wunder im
+   Bau (v126). */
+function kartenMassstab(svg, breite, hoehe) {
+  const box = svg && svg.getBoundingClientRect ? svg.getBoundingClientRect() : null;
+  if (!box || !box.width || !box.height) return 1;
+  const [bw, bh] = turning() ? [box.height, box.width] : [box.width, box.height];
+  return Math.min(bw / breite, bh / hoehe);
+}
 /* Ein Kampf auf der Karte (v90): das Kampffeld golden, die Felder des Angreifers in seiner
    Farbe umrandet, daneben beide Machtwerte – ⚔️ Angriff in der Farbe des Angreifers, 🛡️
    Verteidigung in der des Verteidigers – und dazwischen, wer gewinnt (> der Angriff, ≤ die
@@ -624,9 +634,7 @@ function armeeMarke(g, S2, a, x, y, turn) {
    darauf. Welche Seite (und ob um ein Feld seitlich versetzt), entscheidet, was dabei am
    wenigsten von den Angreifern verdeckt; bei Gleichstand oben, und nie über den Kartenrand.
    Auf kleinen Bildschirmen (Telefon) wachsen die Werte mit, damit die Zahl lesbar bleibt
-   (etwa 14 px). Der Maßstab ist der, mit dem die Karte eingepasst ist (das kleinere
-   Verhältnis von Breite und Höhe); ist die App hochkant gedreht, misst das Rechteck des
-   Browsers die Karte gedreht – dann sind seine Seiten vertauscht. */
+   (etwa 14 px, kartenMassstab). */
 function fightMarks(world, S2, f, breite, hoehe) {
   const att = civOf(S2.players[f.pi]), def = civOf(S2.players[f.gegner]);
   const ohne = { 'pointer-events': 'none' };
@@ -643,13 +651,7 @@ function fightMarks(world, S2, f, breite, hoehe) {
     stroke: '#b8860b', 'stroke-width': 4, 'stroke-linejoin': 'round', class: 'fight-field',
   }, ohne)));
   // Wie groß die Karte auf dem Schirm ist: daraus der Faktor für die Schrift
-  const svg = world.ownerSVGElement, box = svg && svg.getBoundingClientRect ? svg.getBoundingClientRect() : null;
-  let massstab = 1;
-  if (box && box.width && box.height) {
-    const [bw, bh] = turning() ? [box.height, box.width] : [box.width, box.height];
-    massstab = Math.min(bw / breite, bh / hoehe);
-  }
-  const k = Math.min(2.2, Math.max(1, 14 / (18 * massstab)));
+  const k = Math.min(2.2, Math.max(1, 14 / (18 * kartenMassstab(world.ownerSVGElement, breite, hoehe))));
   const textA = '⚔️ ' + f.a, textD = '🛡️ ' + f.d;
   const breiteVon = text => (22 + 10.5 * [...text].length) * k;
   const halb = 40 * k, links = halb + breiteVon(textA) / 2, rechts = halb + breiteVon(textD) / 2;
