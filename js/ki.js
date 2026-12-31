@@ -178,10 +178,10 @@ function kiArmyCostNth(S, pi, k) {
    den entschlossenen Angreifer (kiDetermined). */
 function kiThreatBudget(S, e) {
   const p = S.players[e];
-  const inc = income(S, e);
+  const inc = nextIncome(S, e);
   let b = kiCoinBudget(S, e, inc);
   const alch = TECH_BY_KEY.alchemie;
-  if (alch && !has(p, 'alchemie') && p.avail.alchemie && !evActive(S, e, 'dunkles_zeitalter')) {
+  if (alch && !has(p, 'alchemie') && p.avail.alchemie && !imNaechstenZug(S, e, () => evActive(S, e, 'dunkles_zeitalter'))) {
     const cost = techCost(S, e, alch);
     if (inc.sci >= cost) {
       const r = rates(S, e);
@@ -193,9 +193,10 @@ function kiThreatBudget(S, e) {
 }
 /* Münzbudget eines Reiches im nächsten Zug: sein Einkommen, samt dem, was sich über die
    Kurse in Münzen tauschen lässt (Alchemie, Handelsreich/Pyramiden). Obergrenze – wer
-   alles in Macht steckt, gibt nichts anderes aus. */
+   alles in Macht steckt, gibt nichts anderes aus. Seit v126 mit dem Ereignis der Runde, in der
+   es kommt (nextIncome) – bis v125 mit dem von jetzt. */
 function kiCoinBudget(S, pi, inc) {
-  inc = inc || income(S, pi);
+  inc = inc || nextIncome(S, pi);
   const r = rates(S, pi);
   let b = Math.max(0, inc.coins);
   if (r.sciToCoins !== Infinity) b += Math.floor(Math.max(0, inc.sci) / r.sciToCoins);
@@ -265,7 +266,7 @@ function kiSingularityTurns(S, pi) {
   }
   if (!p.techs.singularitaet) need += techCost(S, pi, SINGULARITY);
   else return 0;
-  const inc = income(S, pi);
+  const inc = baseIncome(S, pi);                        // über viele Runden: ohne das Ereignis von jetzt (v126)
   const r = rates(S, pi);
   let perTurn = Math.max(1, inc.sci + Math.max(0, inc.coins) / r.coinsToSci * 0.6);
   // Einkommen wächst: grob 12 % je Runde
@@ -668,16 +669,19 @@ function kiProgress(S, pi, K) {
   return K.w.age * v * late + (ready === nF && forschungssiegAn(S) ? 25 : 0);
 }
 /* Wie viel bringt eine Stadt? Ihr Anteil am Einkommen (Umland, das keine andere eigene Stadt
-   berührt, und die Bevölkerung) über den Horizont, dazu die Bevölkerung selbst. */
+   berührt, und die Bevölkerung) über den Horizont, dazu die Bevölkerung selbst. Seit v126 ohne das
+   Ereignis der Runde (dauerhaft), das bis v125 sein Gelände wertlos machte. */
 function kiCityValue(S, pi, city, K) {
   const y = cityPopYield(S, pi);
   let v = (y[0] * K.w.sci + y[1] * K.w.food + y[2] * K.w.coins) * city.pop;
-  for (const [r, c] of neighbors(city.r, city.c)) {
-    const t = terrainAt(S, r, c);
-    if (!t || isOff(t) || cityAt(S, r, c)) continue;
-    const ty = tileYield(S, pi, t);
-    v += ty[0] * K.w.sci + ty[1] * K.w.food + ty[2] * K.w.coins;
-  }
+  dauerhaft(S, pi, () => {
+    for (const [r, c] of neighbors(city.r, city.c)) {
+      const t = terrainAt(S, r, c);
+      if (!t || isOff(t) || cityAt(S, r, c)) continue;
+      const ty = tileYield(S, pi, t);
+      v += ty[0] * K.w.sci + ty[1] * K.w.food + ty[2] * K.w.coins;
+    }
+  });
   return Math.max(2, v * K.H + city.pop * K.w.pop + K.w.city);
 }
 /* Bedrohung der eigenen Städte. Je Stadt und Gegner zwei Zahlen für den Angriff am Ende
@@ -1064,7 +1068,7 @@ function kiSitesAll(S, pi, K) {
   const n = citiesOf(S, pi).length;
   const base = n * (n + 1) / 2;
   const out = [];
-  const vorher = income(S, pi);           // für jeden Platz dasselbe (v83, Tempo)
+  const vorher = baseIncome(S, pi);       // für jeden Platz dasselbe (v83, Tempo)
   for (const [k, dd] of dist) {
     const [r, c] = unkey(k);
     if (!kiSiteOk(S, pi, r, c)) continue;
@@ -1247,8 +1251,10 @@ function kiBuildRoadPlan(S, pi, plan) {
 }
 /* Herrenlose Felder mit dem besten Ertrag (Kolonialismus). Seit v96 zählen gekaufte Felder zur
    Hauptstadt und bringen mit Bürokratie das Doppelte (tileYieldAt) – so auch hier; an der
-   Reihenfolge ändert das nichts, nur an der Schwelle. */
-function kiColonySpots(S, pi) {
+   Reihenfolge ändert das nichts, nur an der Schwelle. Seit v126 ohne das Ereignis der Runde
+   (dauerhaft): Bei Piraterie nahm die KI bis v125 kein Meeresfeld. */
+function kiColonySpots(S, pi) { return dauerhaft(S, pi, () => kiColonySpotsAll(S, pi)); }
+function kiColonySpotsAll(S, pi) {
   const owned = new Set();
   S.players.forEach((_, i) => controlledTiles(S, i).forEach(k => owned.add(k)));
   const out = [];

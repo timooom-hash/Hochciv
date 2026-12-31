@@ -895,26 +895,47 @@ function incomeBreakdown(S, pi) {
   if (p.raidPending) preview.push({ name: T('Beute (schon gutgeschrieben)'), glyph: '⚔︎', y: [p.raidPending, p.raidPending, p.raidPending] });
   return { rows, extra, preview, pop: { count: pop, y: pyy }, total };
 }
-function income(S, pi) {
-  const t = incomeBreakdown(S, pi).total;
-  return { sci: t[0], food: t[1], coins: t[2] };
+const alsErtrag = t => ({ sci: t[0], food: t[1], coins: t[2] });
+function income(S, pi) { return alsErtrag(incomeBreakdown(S, pi).total); }
+/* `fn` so rechnen, wie es im NÄCHSTEN Zug dieses Reichs gilt (v126): in dessen Runde. Ein Ereignis gilt nur in seiner Runde,
+   der Tadsch Mahal nur in der nach seinem Bau. Wer in dieser Runde erst noch zieht, zieht noch in ihr. Das Ereignis der
+   nächsten kennt nur, wer das Orakel schon befragt hat (peekNextEvent): Für ihn zählt es mit. */
+function imNaechstenZug(S, pi, fn) {
+  const round = S.round, event = S.event;
+  if (turnPosition(S, pi) <= turnPosition(S, S.cur)) {
+    S.round++;
+    if (hasWonder(S, S.cur, 'orakel') && S.evNext) S.event = Object.assign({}, S.evNext, { round: S.round });
+  }
+  try { return fn(); } finally { S.round = round; S.event = event; }
+}
+/* Das Einkommen des nächsten Zugs (v126, gemeldet vom Autor). Bis v125 rechneten „Ertrag nächster Zug" und die Welt mit der
+   Runde von jetzt, und bei Piraterie fehlten darin die Meeresfelder. */
+function nextBreakdown(S, pi) { return imNaechstenZug(S, pi, () => incomeBreakdown(S, pi)); }
+function nextIncome(S, pi) { return alsErtrag(nextBreakdown(S, pi).total); }
+/* `fn` auf dem DAUERHAFTEN Stand rechnen: ohne das Ereignis der Runde und ohne die Verdopplung durch den Tadsch Mahal, die
+   beide nur eine Runde gelten. So fragt, wer wissen will, was etwas bringt: ein Siedelplatz, ein Feld, eine Technologie. */
+function dauerhaft(S, pi, fn) {
+  const wasEv = S.evMuted, p = S.players[pi], wasD = p.doubleIncome;
+  S.evMuted = true; p.doubleIncome = null;
+  try { return fn(); } finally { S.evMuted = wasEv; p.doubleIncome = wasD; }
 }
 /* Was eine Stadt auf diesem Feld dem Reich ab der nächsten Runde einbrächte:
-   Differenz des Einkommens mit und ohne eine gedachte Stadt der Größe 1.
-   Rechnet am echten Spielstand, also inklusive Fähigkeiten, Wundern und Ereignissen,
+   Differenz des Einkommens mit und ohne eine gedachte Stadt der Größe 1 – des dauerhaften
+   (v126; bis v125 legte das Ereignis der Runde auch hier das Gelände lahm).
+   Rechnet am echten Spielstand, also inklusive Fähigkeiten und Wundern,
    und berücksichtigt automatisch, dass sich Umland überlappen kann. Der eine
    Bevölkerungspunkt isst dabei schon mit. Verändert den Spielstand nicht. */
-// `before` (v83, Tempo): das Einkommen ohne die neue Stadt, falls schon gerechnet – die KI
+// `before` (v83, Tempo): das Einkommen (baseIncome) ohne die neue Stadt, falls schon gerechnet – die KI
 // bewertet viele Plätze nacheinander, und es ist für alle dasselbe.
 function settleGain(S, pi, r, c, before) {
-  before = before || income(S, pi);
+  before = before || baseIncome(S, pi);
   const fake = { id: -999, owner: pi, r, c, pop: 1, cap: false, grown: 0, born: -1 };
   // wie foundCity (v104): eigene beanspruchte Felder daneben werden Felder der Stadt
   const merk = S.bought[pi];
   if (merk) S.bought[pi] = claimsApart(S, pi, r, c);
   S.cities.push(fake);
   let after;
-  try { after = income(S, pi); } finally { S.cities.pop(); if (merk) S.bought[pi] = merk; }
+  try { after = baseIncome(S, pi); } finally { S.cities.pop(); if (merk) S.bought[pi] = merk; }
   return { sci: after.sci - before.sci, food: after.food - before.food, coins: after.coins - before.coins };
 }
 
@@ -1160,11 +1181,7 @@ function feedFirst(S, pi) {
    Die Nahrungsgrenze muss darauf beruhen: eine Dürre dauert eine Runde, die Stadt
    bleibt aber für immer groß. Sonst verbietet ein Ereignis Wachstum und Siedeln,
    obwohl es dauerhaft gedeckt wäre. */
-function baseIncome(S, pi) {
-  const wasEv = S.evMuted, p = S.players[pi], wasD = p.doubleIncome;
-  S.evMuted = true; p.doubleIncome = null;
-  try { return income(S, pi); } finally { S.evMuted = wasEv; p.doubleIncome = wasD; }
-}
+function baseIncome(S, pi) { return dauerhaft(S, pi, () => income(S, pi)); }
 /* Nahrungseinkommen, wenn die Stadt um delta wachsen würde – auf dem dauerhaften Wert. */
 function foodAfterGrowth(S, pi, city, delta) {
   const before = city.pop;
